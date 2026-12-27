@@ -261,6 +261,13 @@ table.odds td,table.odds th{padding:6px;border-bottom:1px solid var(--line);text
 .owner-tabs button.on.hagun{background:var(--hagun);color:#fff}
 .owner-tabs button.on.duo{background:var(--duo);color:#fff}
 .owner-tabs button.on.season{background:#0ea5e9;color:#fff}
+@media (max-width:560px){.owner-tabs{flex-wrap:wrap;row-gap:4px;padding-left:12px}.owner-tabs button{padding:6px 10px 8px}}
+.owner-tabs button.on.space{background:linear-gradient(135deg,#1e1b4b,#4338ca);color:#fde68a}
+.filters.sub button.on{background:#4338ca;border-color:#4338ca}
+.space-panel{background:linear-gradient(160deg,#0f172a,#312e81 70%,#0e7490);color:#e0e7ff;border-color:#4338ca}
+.space-panel h2,.space-panel .sub{color:#fde68a}
+.space-panel .pack-item{background:rgba(255,255,255,.08);border-color:#6366f1;color:#fff}
+.space-panel .pack-item .muted{color:#c7d2fe}
 
 /* ---------- 오버레이 ---------- */
 .overlay{position:fixed;inset:0;z-index:60;background:rgba(20,16,30,.6);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;animation:fade .2s}
@@ -814,9 +821,9 @@ var ECON = {
 };
 var RARITIES = [
   { id: 'common', name: '일반', weight: 60, dup: 3, stars: 1 },
-  { id: 'rare', name: '희귀', weight: 28, dup: 5, stars: 2 },
-  { id: 'epic', name: '영웅', weight: 10, dup: 10, stars: 3 },
-  { id: 'legend', name: '전설', weight: 2, dup: 25, stars: 4 }
+  { id: 'rare', name: '레어', weight: 28, dup: 5, stars: 2 },
+  { id: 'epic', name: '에픽', weight: 10, dup: 10, stars: 3 },
+  { id: 'legend', name: '레전드', weight: 2, dup: 25, stars: 4 }
 ];
 var RARITY_MAP = {}; RARITIES.forEach(function (r) { RARITY_MAP[r.id] = r; });
 
@@ -895,19 +902,55 @@ function cardNoStr(no) { return 'No.' + (no < 10 ? '00' : no < 100 ? '0' : '') +
 var SEASONS = [
   { id: '2026-winter', name: '2026 겨울 시즌', start: '2026-12-01', end: '2027-02-28',
     cards: [['눈썰매 질주', 'hajun', 'rare'], ['눈사람 친구', 'hagun', 'rare'], ['형제 눈싸움 대작전', 'duo', 'epic'],
-      ['얼음 궁전 탐험', 'duo', 'rare'], ['새해 첫 해돋이', 'duo', 'legend'], ['군고구마 나눠 먹기', 'duo', 'common']] }
+      ['얼음 궁전 탐험', 'duo', 'rare'], ['새해 첫 해돋이', 'duo', 'legend'], ['군고구마 나눠 먹기', 'duo', 'common']] },
+  /* 우주 기사단: 아이들이 좋아하는 우주 모험 분위기를 이 사이트만의 그림·이름으로 새로 만든 테마.
+     기존 영화·만화의 캐릭터 이름/로고/디자인은 쓰지 않는다. 카드 = [이름, 주인, 등급, 장면] */
+  { id: '2027-space', name: '우주 기사단 시즌', theme: 'space', start: '2026-12-27', end: '2027-03-31',
+    cards: [['빛검 수련생', 'hajun', 'common', 'saber'], ['별빛 정찰선', 'hajun', 'rare', 'ship'], ['고리 행성 착륙', 'hajun', 'rare', 'planet'], ['은하 수호 망토', 'hajun', 'epic', 'robe'],
+      ['꼬마 로봇 삐뽀', 'hagun', 'common', 'robot'], ['빛검 첫 수업', 'hagun', 'common', 'saber'], ['우주 기사 망토', 'hagun', 'rare', 'robe'], ['버섯 행성 탐험', 'hagun', 'epic', 'planet'],
+      ['형제 우주선 출동', 'duo', 'rare', 'ship'], ['로봇 친구 구출 작전', 'duo', 'rare', 'robot'], ['쌍빛검 합체', 'duo', 'epic', 'saber'], ['별빛 대전투', 'duo', 'legend', 'battle']] }
 ];
 var SEASON_MAP = {}; SEASONS.forEach(function (s) { SEASON_MAP[s.id] = s; });
+var SPACE_SCENES = ['saber', 'ship', 'robot', 'planet', 'battle', 'robe'];
 /* 시즌 카드는 기본 102장 뒤 번호를 이어 받음. 그림은 기본 SVG, 아이 그림(art)으로 교체 가능 */
 var SEASON_CARDS = (function () {
   var out = [], no = CARDS.length;
   SEASONS.forEach(function (s) {
-    s.cards.forEach(function (c, i) { no++; out.push({ id: 's' + no, no: no, name: c[0], owner: c[1], rarity: c[2], theme: 'season', si: 11 + (i % 6), season: s.id }); });
+    s.cards.forEach(function (c, i) {
+      no++;
+      var card = { id: 's' + no, no: no, name: c[0], owner: c[1], rarity: c[2], theme: s.theme || 'season', si: s.theme ? i : 11 + (i % 6), season: s.id };
+      if (c[3]) card.scene = c[3];
+      out.push(card);
+    });
   });
   return out;
 })();
+var SPACE_CARDS = SEASON_CARDS.filter(function (c) { return c.theme === 'space'; });
 var ALL_CARDS = CARDS.concat(SEASON_CARDS);
 var ALL_CARD_MAP = {}; ALL_CARDS.forEach(function (c) { ALL_CARD_MAP[c.id] = c; });
+/* 도감 묶음: 캐릭터 탭(hajun/hagun/duo) = 기본 102장, 'season' = 계절 시즌 카드, 'space' = 우주 기사단 카드 */
+var CARD_SETS = [{ id: 'season', name: '시즌' }, { id: 'space', name: '우주 기사단' }];
+var THEME_NAMES = { space: '우주 기사단' };
+function setCards(tab, rarity, owner) {
+  var isSet = CARD_SETS.some(function (s) { return s.id === tab; });
+  var base = isSet ? SEASON_CARDS.filter(function (c) { return c.theme === tab; }) : CARDS;
+  return base.filter(function (c) {
+    return (!tab || tab === 'all' || isSet || c.owner === tab) &&
+      (!owner || owner === 'all' || c.owner === owner) && (!rarity || rarity === 'all' || c.rarity === rarity);
+  });
+}
+/* 카드팩 종류: base = 기본 102장, space = 우주 기사단 (시즌 동안만) */
+var PACKS = {
+  base: { id: 'base', name: '한자 월드 카드팩' },
+  space: { id: 'space', name: '우주 기사단 카드팩', season: '2027-space' }
+};
+function packOpen(kind, day) {
+  var pk = PACKS[kind]; if (!pk) return false;
+  if (!pk.season) return true;
+  var s = SEASON_MAP[pk.season]; day = day || dayKey();
+  return !!s && day >= s.start && day <= s.end;
+}
+function packPool(kind) { return kind === 'space' ? SPACE_CARDS : CARDS; }
 var EVENTS = [
   { id: 'newyear-2027', name: '새해 한자 축제', icon: '🎍', start: '2026-12-28', end: '2027-01-04', missionBonus: 10, desc: '이벤트 기간에는 오늘 미션 보상이 10코인 더!' }
 ];
@@ -918,7 +961,8 @@ var COSTUMES = [
   { id: 'explorer', name: '탐험가 모자', level: 3, hat: '#16a34a' },
   { id: 'scholar', name: '선비 갓', level: 5, hat: '#111827', shirt: '#e7e5e4' },
   { id: 'hero', name: '영웅 망토', level: 8, hat: '#f59e0b', shirt: '#7c3aed' },
-  { id: 'winter', name: '겨울 털모자', level: 1, season: '2026-winter', hat: '#dc2626', shirt: '#1e40af' }
+  { id: 'winter', name: '겨울 털모자', level: 1, season: '2026-winter', hat: '#dc2626', shirt: '#1e40af' },
+  { id: 'starknight', name: '우주 기사 망토', level: 1, season: '2027-space', robe: '#1e3a8a' }
 ];
 var COSTUME_MAP = {}; COSTUMES.forEach(function (c) { COSTUME_MAP[c.id] = c; });
 var ART_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/;
@@ -1369,23 +1413,26 @@ function recordWrite(data, pid, ch, stars, now) {
 }
 
 /* ---------- 카드팩 ---------- */
-function drawCard(rng, minRare) {
-  var list = RARITIES.filter(function (r) { return !minRare || r.id !== 'common'; });
+function drawCard(rng, minRare, cards) {
+  cards = cards || CARDS;
+  /* 이 팩에 실제로 있는 등급만 굴린다 (우주 기사단 팩처럼 작은 묶음도 빈 등급이 뽑히지 않게) */
+  var list = RARITIES.filter(function (r) { return (!minRare || r.id !== 'common') && cards.some(function (c) { return c.rarity === r.id; }); });
   var tot = list.reduce(function (s, r) { return s + r.weight; }, 0), x = rng() * tot, rar = list[list.length - 1];
   for (var i = 0; i < list.length; i++) { if (x < list[i].weight) { rar = list[i]; break; } x -= list[i].weight; }
-  var pool = CARDS.filter(function (c) { return c.rarity === rar.id; });
+  var pool = cards.filter(function (c) { return c.rarity === rar.id; });
   return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
 }
-function openPacks(data, pid, count, rng, now) {
-  rng = rng || Math.random; now = now || new Date();
+function openPacks(data, pid, count, rng, now, kind) {
+  rng = rng || Math.random; now = now || new Date(); kind = kind || 'base';
   var price = ECON.packPrices[count];
-  if (!price) return { ok: false, error: 'invalid' };
-  var p = getProfile(data, pid);
+  if (!price || !PACKS[kind]) return { ok: false, error: 'invalid' };
+  if (!packOpen(kind, dayKey(now))) return { ok: false, error: 'season' };
+  var p = getProfile(data, pid), cards = packPool(kind);
   if (p.coins < price) return { ok: false, error: 'coins', need: price - p.coins };
   p.coins -= price;
   var results = [], dupCoins = 0, hasRare = false;
   for (var i = 0; i < count; i++) {
-    var c = (count === 11 && i === count - 1 && !hasRare) ? drawCard(rng, true) : drawCard(rng);
+    var c = (count === 11 && i === count - 1 && !hasRare) ? drawCard(rng, true, cards) : drawCard(rng, false, cards);
     if (c.rarity !== 'common') hasRare = true;
     var owned = p.cards[c.id], r = { id: c.id, rarity: c.rarity, dup: !!owned, coins: 0 };
     if (owned) { owned.n++; r.coins = RARITY_MAP[c.rarity].dup; dupCoins += r.coins; }
@@ -1394,16 +1441,15 @@ function openPacks(data, pid, count, rng, now) {
   }
   p.coins += dupCoins; p.stats.dupCoins += dupCoins; p.stats.packs += count;
   touch(data, p, now);
-  return { ok: true, cost: price, results: results, dupCoins: dupCoins, newCount: results.filter(function (r) { return !r.dup; }).length };
+  return { ok: true, kind: kind, cost: price, results: results, dupCoins: dupCoins, newCount: results.filter(function (r) { return !r.dup; }).length };
 }
 function markSeen(data, pid, id, now) {
   var p = getProfile(data, pid), c = p.cards[id];
   if (c && c.isNew) { c.isNew = false; touch(data, p, now); return true; }
   return false;
 }
-function collection(p, owner, rarity) {
-  var base = owner === 'season' ? SEASON_CARDS : CARDS;
-  var list = base.filter(function (c) { return (!owner || owner === 'all' || owner === 'season' || c.owner === owner) && (!rarity || rarity === 'all' || c.rarity === rarity); });
+function collection(p, owner, rarity, sub) {
+  var list = setCards(owner, rarity, sub);
   var owned = list.filter(function (c) { return !!p.cards[c.id]; }).length;
   return { owned: owned, total: list.length, pct: list.length ? Math.round(owned / list.length * 100) : 0,
     newCount: list.filter(function (c) { return p.cards[c.id] && p.cards[c.id].isNew; }).length };
@@ -1713,7 +1759,7 @@ function parentSummary(data, pid, now) {
     accuracy: pctOf(p.stats.quizCorrect, p.stats.quizTotal), weekAccuracy: w ? pctOf(w.qc, w.qt) : null,
     weak: weakChars(p, 6), due: srsDue(p, day).length,
     league: { week: wk, score: st.scores[pid], medal: st.medals[pid], leader: st.leader, missions: w ? w.missions : 0, xp: w ? w.xp : 0 },
-    medals: clone(p.medals), collection: collection(p), season: collection(p, 'season'),
+    medals: clone(p.medals), collection: collection(p), season: collection(p, 'season'), space: collection(p, 'space'),
     duel: p.duels[day] || null, inboxUnread: p.inbox.filter(function (m) { return !m.read; }).length,
     stats: clone(p.stats) };
 }
@@ -1809,14 +1855,25 @@ function charSVG(who, x, y, s, opt) {
       '<ellipse cx="0" cy="16" rx="3" ry="1.8" fill="#f87171"/>' +
       '<circle cx="-14" cy="10" r="3" fill="#fb7185" opacity=".45"/><circle cx="14" cy="10" r="3" fill="#fb7185" opacity=".45"/>';
   }
+  if (opt.robe) g += robeSVG(opt.robe);
   if (opt.hat) g += '<path d="M-21 -12 Q0 -40 21 -12 Z" fill="' + opt.hat + '"/><rect x="-24" y="-14" width="48" height="5" rx="2.5" fill="' + opt.hat + '" opacity=".85"/>';
   if (opt.wave) g += '<path d="M23 44 Q34 30 30 18" stroke="' + skin + '" stroke-width="7" stroke-linecap="round" fill="none"/>';
   return g + '</g>';
 }
+/* 우주 기사단 망토 (이 사이트 고유 디자인): 한복처럼 여민 깃 + 금색 테두리 + 별 문장 + 허리띠 + 어깨 별 망토.
+   charSVG 좌표계(몸통 y 30~60)에 맞춰 몸통 위·얼굴 아래에 덧그린다 */
+function robeSVG(color) {
+  return '<path d="M-26 35 L-33 60 H33 L26 35 Z" fill="#0b1026" opacity=".85"/>' +
+    '<circle cx="-27" cy="52" r="1.2" fill="#fde68a"/><circle cx="28" cy="48" r="1" fill="#fde68a"/>' +
+    '<path d="M-25 60 Q-25 31 0 30 Q25 31 25 60 Z" fill="' + color + '"/>' +
+    '<path d="M-9 31 L7 50" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><path d="M9 31 L1 41" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<rect x="-25" y="49" width="50" height="4" fill="#fbbf24"/>' +
+    '<path d="' + starPath(-13, 42, 3.6) + '" fill="#fde68a"/>';
+}
 function avatarSVG(who, costume) {
   var bg = who === 'hajun' ? '#dbe6ff' : '#ffe6cc', c = COSTUME_MAP[costume] || {};
   return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + PROFILE_META[who].name + '"><circle cx="50" cy="50" r="50" fill="' + bg + '"/>' +
-    '<clipPath id="av' + who + (++uidCounter) + '"><circle cx="50" cy="50" r="50"/></clipPath><g clip-path="url(#av' + who + uidCounter + ')">' + charSVG(who, 50, 46, 1.5, { hat: c.hat, shirt: c.shirt }) + '</g></svg>';
+    '<clipPath id="av' + who + (++uidCounter) + '"><circle cx="50" cy="50" r="50"/></clipPath><g clip-path="url(#av' + who + uidCounter + ')">' + charSVG(who, 50, 46, 1.5, { hat: c.hat, shirt: c.shirt, robe: c.robe }) + '</g></svg>';
 }
 function parentAvatarSVG() {
   return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="부모님"><circle cx="50" cy="50" r="50" fill="#dcfce7"/>' +
@@ -1830,6 +1887,99 @@ function starPath(cx, cy, r, n) {
     d += (i ? 'L' : 'M') + (cx + Math.cos(a) * rr).toFixed(1) + ' ' + (cy + Math.sin(a) * rr).toFixed(1);
   }
   return d + 'Z';
+}
+/* ---------- 우주 기사단 소품 (모두 이 사이트용 오리지널 도형) ---------- */
+var SPACE_COLORS = { hajun: { robe: '#2563eb', saber: '#38bdf8', ship: '#2563eb' }, hagun: { robe: '#ea580c', saber: '#facc15', ship: '#f97316' }, duo: { ship: '#16a34a' } };
+function saberSVG(x, y, ang, len, color) {   /* 빛검: 손잡이(아래) + 빛나는 날(위) */
+  return '<g transform="translate(' + x + ' ' + y + ') rotate(' + ang + ')">' +
+    '<path d="M0 0 V-' + len + '" stroke="' + color + '" stroke-width="8" stroke-linecap="round" opacity=".3"/>' +
+    '<path d="M0 0 V-' + len + '" stroke="' + color + '" stroke-width="3.6" stroke-linecap="round"/>' +
+    '<path d="M0 -2 V-' + (len - 2) + '" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".9"/>' +
+    '<rect x="-2.6" y="0" width="5.2" height="11" rx="1.5" fill="#cbd5e1" stroke="#475569" stroke-width=".8"/>' +
+    '<rect x="-3.6" y="-1.2" width="7.2" height="2.6" rx="1" fill="#fbbf24"/><rect x="-2.6" y="4.5" width="5.2" height="2" fill="' + color + '"/></g>';
+}
+function shipSVG(x, y, s, color, rot) {   /* 둥근 캡슐 우주선: 투명 조종석 + 꼬리 날개 + 불꽃 */
+  return '<g transform="translate(' + x + ' ' + y + ') rotate(' + (rot || 0) + ') scale(' + s + ')">' +
+    '<path d="M-19 -4 Q-34 0 -19 4Z" fill="#fb923c"/><path d="M-19 -2 Q-27 0 -19 2Z" fill="#fde047"/>' +
+    '<path d="M-8 -6 L-18 -16 L-13 -6Z M-8 6 L-18 16 L-13 6Z" fill="' + color + '"/>' +
+    '<path d="M-19 -7 H8 Q22 -7 24 0 Q22 7 8 7 H-19Z" fill="#e2e8f0" stroke="#64748b" stroke-width=".8"/>' +
+    '<rect x="-16" y="-1.5" width="18" height="3" fill="' + color + '"/>' +
+    '<ellipse cx="11" cy="-3" rx="6" ry="3.6" fill="#7dd3fc" stroke="#0369a1" stroke-width=".6"/>' +
+    '<circle cx="-5" cy="-4.2" r="1.1" fill="#0ea5e9"/><circle cx="-1" cy="-4.2" r="1.1" fill="#0ea5e9"/></g>';
+}
+function robotSVG(x, y, s) {   /* 네모 머리 로봇 친구: 화면 얼굴 + 안테나 + 하트 불빛 + 바퀴 */
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' +
+    '<path d="M0 -22 V-30" stroke="#94a3b8" stroke-width="2"/><circle cy="-31" r="3" fill="#f43f5e"/>' +
+    '<rect x="-14" y="-22" width="28" height="20" rx="6" fill="#e2e8f0" stroke="#64748b"/>' +
+    '<rect x="-10" y="-18" width="20" height="12" rx="3" fill="#0f172a"/>' +
+    '<circle cx="-5" cy="-13" r="2" fill="#67e8f9"/><circle cx="5" cy="-13" r="2" fill="#67e8f9"/>' +
+    '<path d="M-3 -9.5 Q0 -7.5 3 -9.5" stroke="#67e8f9" stroke-width="1.2" fill="none"/>' +
+    '<path d="M-11 4 L-19 12 M11 4 L19 -4" stroke="#94a3b8" stroke-width="3.4" stroke-linecap="round"/>' +
+    '<rect x="-11" y="0" width="22" height="18" rx="4" fill="#cbd5e1" stroke="#64748b"/>' +
+    '<path d="M0 12 L-4 8 Q-4 5 -1.5 5.5 L0 7 L1.5 5.5 Q4 5 4 8Z" fill="#f43f5e"/>' +
+    '<rect x="-12" y="18" width="24" height="5" rx="2.5" fill="#475569"/><circle cx="-7" cy="20.5" r="1.4" fill="#cbd5e1"/><circle cx="0" cy="20.5" r="1.4" fill="#cbd5e1"/><circle cx="7" cy="20.5" r="1.4" fill="#cbd5e1"/></g>';
+}
+function planetSVG(x, y, r, c1, c2) {   /* 고리 행성 */
+  var a = (r * 1.7).toFixed(1), b = (r * .42).toFixed(1);
+  return '<g transform="translate(' + x + ' ' + y + ') rotate(-18)">' +
+    '<ellipse rx="' + a + '" ry="' + b + '" fill="none" stroke="#fde68a" stroke-width="2.4" opacity=".55"/>' +
+    '<circle r="' + r + '" fill="' + c1 + '"/><path d="M-' + r + ' 2 Q0 ' + (r * .5).toFixed(1) + ' ' + r + ' 2" stroke="' + c2 + '" stroke-width="3" fill="none" opacity=".6"/>' +
+    '<path d="M-' + a + ' 0 A' + a + ' ' + b + ' 0 0 0 ' + a + ' 0" fill="none" stroke="#fde68a" stroke-width="2.4"/></g>';
+}
+function blobSVG(x, y) {   /* 외눈 먹물 우주 괴물 (귀엽게) */
+  return '<g transform="translate(' + x + ' ' + y + ')"><path d="M-8 6 Q-10 -8 0 -9 Q10 -8 8 6 Q4 3 0 6 Q-4 3 -8 6Z" fill="#a855f7"/><circle cy="-2" r="3.2" fill="#fff"/><circle cy="-2" r="1.6" fill="#111"/></g>';
+}
+function spaceDecor(card, o, R) {
+  var sc = card.scene || SPACE_SCENES[card.si % SPACE_SCENES.length], own = card.owner, col = SPACE_COLORS[own] || SPACE_COLORS.duo, i;
+  var BG = { saber: ['#0f172a', '#1e3a8a'], ship: ['#0b1026', '#4338ca'], robot: ['#111827', '#0e7490'], planet: ['#1e1b4b', '#9333ea'], battle: ['#020617', '#be185d'], robe: ['#0f172a', '#0f766e'] };
+  o.bg = BG[sc] || BG.ship;
+  for (i = 0; i < 26; i++) o.back += '<circle cx="' + R(0, 160).toFixed(0) + '" cy="' + R(0, 100).toFixed(0) + '" r="' + R(.4, 1.6).toFixed(1) + '" fill="#fff" opacity="' + R(.35, 1).toFixed(2) + '"/>';
+  o.back += '<ellipse cx="' + R(30, 130).toFixed(0) + '" cy="' + R(20, 50).toFixed(0) + '" rx="46" ry="16" fill="#c084fc" opacity=".14"/>';
+  if (sc === 'saber') {
+    o.robe = true; o.noWave = true;
+    o.back += '<ellipse cx="80" cy="124" rx="104" ry="22" fill="#1e293b"/><path d="M0 108 Q80 96 160 108" stroke="#38bdf8" stroke-width="1" fill="none" opacity=".5"/>';
+    if (own === 'duo') {
+      o.front += saberSVG(33, 101, -22, 68, SPACE_COLORS.hajun.saber) + saberSVG(109, 102, 22, 68, SPACE_COLORS.hagun.saber) +
+        '<path d="M8 38 Q71 -12 134 39" stroke="#fef9c3" stroke-width="2.4" fill="none" stroke-dasharray="1 4" stroke-linecap="round"/>' +
+        '<path d="' + starPath(71, 14, 9) + '" fill="#fde047"/>';
+    } else o.front += saberSVG(90, 103, 28, 70, col.saber);
+  } else if (sc === 'ship') {
+    o.back += '<rect x="0" y="104" width="160" height="16" fill="#334155"/><path d="M0 104 H160" stroke="#facc15" stroke-width="2" stroke-dasharray="6 4"/>' +
+      planetSVG(22, 24, 9, '#f472b6', '#be185d');
+    o.front += '<path d="M78 54 L98 46 M84 62 L104 54 M90 70 L108 63" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>' +
+      shipSVG(124, 34, 1.3, col.ship, -16);
+    if (own === 'duo') o.front += shipSVG(146, 64, .6, SPACE_COLORS.hagun.ship, -10);
+  } else if (sc === 'robot') {
+    o.back += '<circle cx="80" cy="40" r="34" fill="#020617" stroke="#94a3b8" stroke-width="4"/><circle cx="80" cy="40" r="28" fill="none" stroke="#475569" stroke-dasharray="2 5"/>' +
+      '<rect x="0" y="104" width="160" height="16" fill="#1f2937"/>';
+    if (own === 'duo') {
+      o.front += '<circle cx="134" cy="36" r="24" fill="#a5f3fc" fill-opacity=".18" stroke="#a5f3fc" stroke-width="1.5"/>' + robotSVG(134, 40, .7) +
+        '<path d="M112 46 L100 64 M118 54 L108 70" stroke="#fde047" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/>';
+    } else o.front += robotSVG(134, 84, 1.1);
+  } else if (sc === 'planet') {
+    o.back += planetSVG(124, 30, 16, '#fb923c', '#9a3412') +
+      '<path d="M-5 104 Q40 94 80 102 T165 100 V125 H-5Z" fill="#6d28d9"/>' +
+      '<ellipse cx="24" cy="112" rx="10" ry="3" fill="#4c1d95"/><ellipse cx="120" cy="114" rx="13" ry="3.5" fill="#4c1d95"/>';
+    if (own === 'hagun') {
+      [[118, 98, 1.2, '#f43f5e'], [140, 102, .9, '#22d3ee'], [24, 100, 1, '#a3e635']].forEach(function (m) {
+        o.front += '<g transform="translate(' + m[0] + ' ' + m[1] + ') scale(' + m[2] + ')"><rect x="-2.5" y="-2" width="5" height="10" rx="2" fill="#fef3c7"/><path d="M-10 0 Q0 -14 10 0Z" fill="' + m[3] + '"/><circle cx="-4" cy="-4" r="1.6" fill="#fff"/><circle cx="3" cy="-6" r="1.4" fill="#fff"/></g>';
+      });
+    } else o.front += shipSVG(132, 92, .9, col.ship, 0) + '<path d="M120 100 L116 106 M144 100 L148 106" stroke="#94a3b8" stroke-width="2"/>';
+  } else if (sc === 'battle') {
+    o.robe = true;
+    o.back += '<circle cx="8" cy="128" r="44" fill="#7c3aed"/><path d="M-30 110 Q10 100 50 116" stroke="#c4b5fd" stroke-width="3" fill="none" opacity=".5"/>' +
+      '<path d="M44 22 L106 22 M66 40 L126 38" stroke="#22d3ee" stroke-width="1.8" stroke-dasharray="6 5" stroke-linecap="round"/>' +
+      shipSVG(30, 22, .9, SPACE_COLORS.hajun.ship, 0) + shipSVG(52, 40, .9, SPACE_COLORS.hagun.ship, 0) +
+      blobSVG(130, 20) + blobSVG(148, 42) + blobSVG(116, 52) +
+      '<path d="' + starPath(112, 22, 7, 8) + '" fill="#fde047"/><path d="' + starPath(130, 38, 5, 8) + '" fill="#fb923c"/>';
+  } else {   /* robe: 우주 기사단 전당 — 기둥 + 별 문장 깃발 */
+    o.robe = true;
+    o.back += '<rect x="6" y="20" width="14" height="90" fill="#334155"/><rect x="140" y="20" width="14" height="90" fill="#334155"/>' +
+      '<path d="M6 20 Q80 -18 154 20" stroke="#475569" stroke-width="6" fill="none"/>' +
+      '<path d="M56 0 H84 V28 L70 21 L56 28Z" fill="#b91c1c"/><path d="' + starPath(70, 11, 7) + '" fill="#fde68a"/>' +
+      '<rect x="0" y="108" width="160" height="12" fill="#1e293b"/>';
+    for (i = 0; i < 4; i++) o.front += '<path d="' + starPath(R(100, 150), R(30, 90), R(2, 4), 4) + '" fill="#fde68a"/>';
+  }
 }
 function themeDecor(card, rng) {
   var si = card.si, t = card.theme, o = { bg: ['#fff', '#eee'], back: '', front: '', hat: null, shirt: null }, i, x, y;
@@ -1860,6 +2010,8 @@ function themeDecor(card, rng) {
       o.front += '<circle cx="134" cy="98" r="11" fill="#fff" stroke="#cbd5e1"/><circle cx="134" cy="80" r="8" fill="#fff" stroke="#cbd5e1"/><path d="M134 80 L142 82 L134 84Z" fill="#f97316"/>';
       o.shirt = '#dc2626';
     }
+  } else if (t === 'space') {
+    spaceDecor(card, o, R);
   } else if (t === 'travel') {
     o.bg = si % 3 === 2 ? ['#fdba74', '#c084fc'] : ['#bae6fd', '#f0f9ff'];
     o.back += '<path d="M-10 110 L35 52 L70 100 L105 45 L170 110Z" fill="hsl(' + (150 + si * 7) + ',35%,55%)" opacity=".8"/>' +
@@ -1922,9 +2074,10 @@ function cardArt(card, artUrl) {
   }
   var rng = mulberry32(card.no * 7919 + 17), uid = 'cg' + card.no + '_' + (++uidCounter);
   var o = themeDecor(card, rng), chars = '';
-  var copt = { hat: o.hat, shirt: o.shirt };
-  if (card.owner === 'duo') chars = charSVG('hajun', 52, 66, .78, copt) + charSVG('hagun', 92, 70, .72, { hat: o.hat, wave: true });
-  else chars = charSVG(card.owner, 70, 66, .82, card.owner === 'hagun' ? { hat: o.hat, wave: card.si % 2 === 0 } : copt);
+  function robe(who) { return o.robe ? SPACE_COLORS[who].robe : null; }
+  var copt = { hat: o.hat, shirt: o.shirt, robe: robe('hajun') };
+  if (card.owner === 'duo') chars = charSVG('hajun', 52, 66, .78, copt) + charSVG('hagun', 92, 70, .72, { hat: o.hat, wave: !o.noWave, robe: robe('hagun') });
+  else chars = charSVG(card.owner, 70, 66, .82, card.owner === 'hagun' ? { hat: o.hat, wave: !o.noWave && card.si % 2 === 0, robe: robe('hagun') } : copt);
   var fx = '';
   if (card.rarity === 'legend') {
     fx = '<g opacity=".45" transform="translate(80 60)">' + [0, 30, 60, 90, 120, 150].map(function (a) { return '<rect x="-2" y="-90" width="4" height="180" fill="#fde68a" transform="rotate(' + a + ')"/>'; }).join('') + '</g>';
@@ -1982,7 +2135,8 @@ root.HW = {
   coopQuestions: coopQuestions, recordCoop: recordCoop,
   /* 부모 / 시즌 / 이벤트 / 의상 / 그림 카드 */
   parentSummary: parentSummary, sendCheer: sendCheer, readInbox: readInbox,
-  SEASONS: SEASONS, SEASON_CARDS: SEASON_CARDS, ALL_CARDS: ALL_CARDS, ALL_CARD_MAP: ALL_CARD_MAP, EVENTS: EVENTS, activeEvents: activeEvents,
+  SEASONS: SEASONS, SEASON_CARDS: SEASON_CARDS, SPACE_CARDS: SPACE_CARDS, SPACE_SCENES: SPACE_SCENES, CARD_SETS: CARD_SETS, THEME_NAMES: THEME_NAMES,
+  setCards: setCards, PACKS: PACKS, packOpen: packOpen, packPool: packPool, robeSVG: robeSVG, planetSVG: planetSVG, ALL_CARDS: ALL_CARDS, ALL_CARD_MAP: ALL_CARD_MAP, EVENTS: EVENTS, activeEvents: activeEvents,
   activeSeasons: activeSeasons, COSTUMES: COSTUMES, COSTUME_MAP: COSTUME_MAP, costumeOK: costumeOK, setCostume: setCostume,
   isArtUrl: isArtUrl, setCardArt: setCardArt, cardArtUrl: cardArtUrl, grantDuoCard: grantDuoCard, grantSeasonCard: grantSeasonCard
 };
@@ -1998,7 +2152,7 @@ var KEY = 'hanjaWorld.v1', CUR = 'hanjaWorld.current', SYNC = 'hanjaWorld.sync',
 var GIST_FILE = 'hanja-world.json';
 var data, current = null, route = 'home';
 var ROUTES = ['home', 'learn', 'arena', 'map', 'cards', 'settings'];
-var ui = { learnTab: 'mission', cardsTab: 'shop', binderOwner: 'hajun', binderRarity: 'all', binderPage: 0,
+var ui = { learnTab: 'mission', cardsTab: 'shop', binderOwner: 'hajun', binderRarity: 'all', binderSub: 'all', binderPage: 0,
   run: null, game: null, study: null, writeChar: null, pack: null, syncMsg: '', arenaTab: 'duel', listGrade: 'g8',
   strokeMode: false, cheerTo: 'hajun', cheerCoins: 0 };
 var prefs = { sound: true, parentName: '엄마' };
@@ -2067,7 +2221,7 @@ function announce(ev) {
 function coinHTML(n) { return '<span class="coin"></span> ' + n; }
 function cardHTML(card, own, opts) {
   opts = opts || {};
-  var r = HW.RARITY_MAP[card.rarity], theme = card.season ? { name: '시즌' } : HW.THEMES.filter(function (t) { return t.id === card.theme; })[0];
+  var r = HW.RARITY_MAP[card.rarity], theme = HW.THEME_NAMES[card.theme] ? { name: HW.THEME_NAMES[card.theme] } : card.season ? { name: '시즌' } : HW.THEMES.filter(function (t) { return t.id === card.theme; })[0];
   var owner = HW.OWNERS.filter(function (o) { return o.id === card.owner; })[0];
   return '<div class="card ' + card.rarity + '">' +
     (own && own.isNew && !opts.noNew ? '<span class="badge-new">NEW</span>' : '') +
@@ -2077,7 +2231,18 @@ function cardHTML(card, own, opts) {
     '<div class="cname">' + esc(card.name) + '</div>' +
     '<div class="cmeta"><span>' + owner.name + ' · ' + theme.name + '</span><span>' + r.name + '</span></div></div></div>';
 }
-function packSVG(big) {
+function packSVG(big, kind) {
+  if (kind === 'space') {   /* 우주 기사단 팩: 밤하늘 + 고리 행성 + 빛검 + 星 */
+    var gid = 'pksp' + (big ? 'b' : 's');
+    return '<svg viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg" class="' + (big ? 'sealed' : '') + '" role="img" aria-label="우주 기사단 카드팩">' +
+      '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020617"/><stop offset=".6" stop-color="#312e81"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs>' +
+      '<path d="M8 10 L14 4 L20 10 L26 4 L32 10 L38 4 L44 10 L50 4 L56 10 L62 4 L68 10 L74 4 L80 10 L86 4 L92 10 V124 H8Z" fill="url(#' + gid + ')" stroke="#fbbf24" stroke-width="2"/>' +
+      [[20, 30], [78, 26], [30, 52], [84, 60], [18, 86], [70, 40]].map(function (s) { return '<circle cx="' + s[0] + '" cy="' + s[1] + '" r="1.2" fill="#fff"/>'; }).join('') +
+      HW.planetSVG(72, 40, 9, '#fb923c', '#9a3412') +
+      '<path d="M22 96 L44 30" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" opacity=".35"/><path d="M22 96 L44 30" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/>' +
+      '<text x="56" y="84" text-anchor="middle" font-size="30" fill="#fde68a" font-family="serif">星</text>' +
+      '<text x="50" y="112" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#fff">우주 기사단 카드팩</text></svg>';
+  }
   return '<svg viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg" class="' + (big ? 'sealed' : '') + '">' +
     '<defs><linearGradient id="pk' + (big ? 'b' : 's') + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".5" stop-color="#ec4899"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>' +
     '<path d="M8 10 L14 4 L20 10 L26 4 L32 10 L38 4 L44 10 L50 4 L56 10 L62 4 L68 10 L74 4 L80 10 L86 4 L92 10 V124 H8Z" fill="url(#pk' + (big ? 'b' : 's') + ')"/>' +
@@ -2854,7 +3019,7 @@ function viewParent() {
       '<h3>🏅 리그 · 메달</h3>' + kv('이번 주 리그', s.league.score + '점' + (s.league.leader === pid ? ' (1위)' : '') + ' · 미션 ' + s.league.missions + '회') +
       kv('메달', '🥇' + (m.leagueGold + m.contestGold) + ' 🥈' + (m.leagueSilver + m.contestSilver) + ' 🤝' + m.together + ' 🏆' + m.trophies + ' 🧩' + m.pieces) +
       kv('오늘의 대결', s.duel ? s.duel.c + '개 맞힘' : '아직') +
-      '<h3>🃏 카드 수집</h3>' + kv('기본 카드', s.collection.owned + '/' + s.collection.total + ' (' + s.collection.pct + '%)') + kv('시즌 카드', s.season.owned + '/' + s.season.total) + kv('코인', s.coins) +
+      '<h3>🃏 카드 수집</h3>' + kv('기본 카드', s.collection.owned + '/' + s.collection.total + ' (' + s.collection.pct + '%)') + kv('시즌 카드', s.season.owned + '/' + s.season.total) + kv('우주 기사단', s.space.owned + '/' + s.space.total) + kv('코인', s.coins) +
       '</section>';
   }).join('');
   var presets = ['오늘도 멋지게 공부했구나! 👏', '형제끼리 사이좋게 최고야! 🤝', '틀려도 괜찮아, 다시 하면 돼! 💪', '한자 박사가 되어 가는구나! 🎓'];
@@ -2883,14 +3048,20 @@ function viewCards() {
 }
 function viewShop() {
   var p = P(), all = HW.collection(p);
-  function item(n, best) {
-    var price = HW.ECON.packPrices[n], can = p.coins >= price;
-    return '<div class="pack-item' + (best ? ' best' : '') + '">' + packSVG(false) + '<b>' + (n === 1 ? '카드팩 1개' : '카드팩 11개') + '</b>' +
-      '<div class="muted" style="font-size:.8rem">' + (n === 1 ? '카드 1장' : '10개 값에 11개! 희귀 이상 1장 보장') + '</div>' +
+  function item(n, best, kind) {
+    var price = HW.ECON.packPrices[n], can = p.coins >= price, sp = kind === 'space';
+    return '<div class="pack-item' + (best ? ' best' : '') + (sp ? ' space' : '') + '">' + packSVG(false, kind) + '<b>' + (sp ? '우주 기사단 ' : '카드팩 ') + (n === 1 ? '1개' : '11개') + '</b>' +
+      '<div class="muted" style="font-size:.8rem">' + (n === 1 ? '카드 1장' : '10개 값에 11개! 레어 이상 1장 보장') + '</div>' +
       '<div class="price">' + coinHTML(price) + '</div>' +
-      '<button class="btn ' + (can ? 'primary' : '') + ' block" data-act="pack" data-arg="' + n + '"' + (can ? '' : ' disabled') + '>' + (can ? '열기!' : (price - p.coins) + '코인 더 필요') + '</button></div>';
+      '<button class="btn ' + (can ? 'primary' : '') + ' block" data-act="pack" data-arg="' + (sp ? 'space-' : '') + n + '"' + (can ? '' : ' disabled') + '>' + (can ? '열기!' : (price - p.coins) + '코인 더 필요') + '</button></div>';
   }
-  return '<section class="panel"><h2>🛍️ 카드팩 상점 <span class="sub">내 코인 ' + p.coins + '</span></h2>' +
+  var spaceOn = HW.packOpen('space', HW.dayKey(now())), sc = HW.collection(p, 'space');
+  var spaceSeason = HW.SEASONS.filter(function (s) { return s.id === HW.PACKS.space.season; })[0];
+  var spaceShop = spaceOn ? '<section class="panel space-panel"><h2>🚀 우주 기사단 카드팩 <span class="sub">시즌 한정 · ~' + spaceSeason.end + '</span></h2>' +
+    '<p style="margin-top:0;font-size:.9rem">빛검 · 우주선 · 로봇 친구 · 고리 행성 · 별빛 대전투! 하준 4장 · 하건 4장 · 듀오 4장, 모두 이 사이트에서 새로 그린 우주 기사단 카드예요.</p>' +
+    '<div class="shop">' + item(1, false, 'space') + item(11, false, 'space') + '</div>' +
+    '<div class="row" style="justify-content:space-between"><span style="font-weight:800">우주 기사단 ' + sc.owned + '/' + sc.total + ' (' + sc.pct + '%)</span><button class="btn small" data-act="binder-open" data-arg="space">우주 기사단 도감</button></div></section>' : '';
+  return spaceShop + '<section class="panel"><h2>🛍️ 카드팩 상점 <span class="sub">내 코인 ' + p.coins + '</span></h2>' +
     '<div class="shop">' + item(1) + item(11, true) + '</div>' +
     '<p class="muted" style="font-size:.85rem">이미 가진 카드가 나오면 자동으로 코인으로 바꿔 줘요.</p>' +
     '<div class="row" style="justify-content:space-between"><span style="font-weight:800">전체 수집률 ' + all.owned + '/' + all.total + ' (' + all.pct + '%)</span><button class="btn small" data-act="cards-tab" data-arg="binder">도감 보기</button></div>' +
@@ -2900,15 +3071,17 @@ function viewShop() {
       return '<tr><td><b style="color:var(--r-' + r.id + ')">' + '★'.repeat(r.stars) + ' ' + r.name + '</b></td><td>' + r.weight + '%</td><td>' + HW.CARDS.filter(function (c) { return c.rarity === r.id; }).length + '장</td><td>+' + r.dup + '코인</td></tr>';
     }).join('') + '</table></section>';
 }
-var BINDER_TABS = HW.OWNERS.concat([{ id: 'season', name: '시즌' }]);
-function binderCards() {
-  var base = ui.binderOwner === 'season' ? HW.SEASON_CARDS : HW.CARDS;
-  return base.filter(function (c) { return (ui.binderOwner === 'season' || c.owner === ui.binderOwner) && (ui.binderRarity === 'all' || c.rarity === ui.binderRarity); });
-}
+var BINDER_TABS = HW.OWNERS.concat(HW.CARD_SETS);
+function isSetTab(id) { return HW.CARD_SETS.some(function (s) { return s.id === id; }); }
+function binderCards() { return HW.setCards(ui.binderOwner, ui.binderRarity, isSetTab(ui.binderOwner) ? ui.binderSub : 'all'); }
 function viewBinder() {
-  var p = P(), list = binderCards(), pages = Math.max(1, Math.ceil(list.length / 8));
+  var p = P(), list = binderCards(), pages = Math.max(1, Math.ceil(list.length / 8)), setTab = isSetTab(ui.binderOwner);
   ui.binderPage = Math.min(Math.max(0, ui.binderPage), pages - 1);
-  var col = HW.collection(p, ui.binderOwner, ui.binderRarity), bc = ui.binderOwner === 'hajun' ? 'blue' : ui.binderOwner === 'hagun' ? 'orange' : 'green';
+  var col = HW.collection(p, ui.binderOwner, ui.binderRarity, setTab ? ui.binderSub : 'all'), bc = ui.binderOwner === 'hajun' ? 'blue' : ui.binderOwner === 'hagun' ? 'orange' : 'green';
+  /* 시즌·우주 기사단 묶음 안에서는 주인(하준/하건/듀오)으로 한 번 더 거를 수 있다 */
+  var subFilters = setTab ? '<div class="filters sub" aria-label="주인 필터">' + [['all', '모두']].concat(HW.OWNERS.map(function (o) { return [o.id, o.name]; })).map(function (f) {
+    return '<button class="f-own-' + f[0] + (ui.binderSub === f[0] ? ' on' : '') + '" data-act="binder-sub" data-arg="' + f[0] + '">' + f[1] + '</button>';
+  }).join('') + '</div>' : '';
   var ownerTabs = BINDER_TABS.map(function (o) {
     var c = HW.collection(p, o.id);
     return '<button class="' + o.id + (ui.binderOwner === o.id ? ' on' : '') + '" data-act="binder-owner" data-arg="' + o.id + '">' + o.name + ' <small>' + c.owned + '/' + c.total + '</small>' + (c.newCount ? ' 🔴' : '') + '</button>';
@@ -2917,7 +3090,7 @@ function viewBinder() {
     return '<button class="f-' + f[0] + (ui.binderRarity === f[0] ? ' on' : '') + '" data-act="binder-rarity" data-arg="' + f[0] + '">' + f[1] + '</button>';
   }).join('');
   return '<section class="panel"><h2>📒 ' + HW.PROFILE_META[current].name + '의 카드 도감</h2>' +
-    '<div class="filters" aria-label="등급 필터">' + filters + '</div>' +
+    '<div class="filters" aria-label="등급 필터">' + filters + '</div>' + subFilters +
     '<div class="row" style="justify-content:space-between;font-weight:800;font-size:.9rem"><span>수집률 ' + col.pct + '%</span><span>' + col.owned + ' / ' + col.total + '장</span></div>' +
     '<div class="bar ' + bc + '" style="margin:4px 0 14px"><i style="width:' + col.pct + '%"></i></div>' +
     '<div class="owner-tabs">' + ownerTabs + '</div>' +
@@ -2962,9 +3135,9 @@ function cardModal(id) {
 }
 
 /* 팩 열기 연출 */
-function openPack(n) {
-  var res = HW.openPacks(data, current, n, Math.random, now());
-  if (!res.ok) { toast(res.error === 'coins' ? '코인이 ' + res.need + '개 더 필요해요' : '카드팩을 열 수 없어요'); return; }
+function openPack(n, kind) {
+  var res = HW.openPacks(data, current, n, Math.random, now(), kind);
+  if (!res.ok) { toast(res.error === 'coins' ? '코인이 ' + res.need + '개 더 필요해요' : res.error === 'season' ? '지금은 이 시즌 카드팩을 열 수 없어요' : '카드팩을 열 수 없어요'); return; }
   save(); renderHeader();
   ui.pack = { res: res, flipped: res.results.map(function () { return false; }), stage: 'sealed' };
   renderPack(); beep('coin');
@@ -2973,12 +3146,12 @@ function renderPack() {
   var pk = ui.pack; if (!pk) { overlayRoot.innerHTML = ''; return; }
   var h = '<div class="overlay"><div class="pack-stage">';
   if (pk.stage === 'sealed') {
-    h += '<h2>' + (pk.res.results.length > 1 ? '카드팩 11개!' : '카드팩 1개!') + '</h2><button data-act="pack-tear" aria-label="카드팩 열기" style="display:block;margin:0 auto">' + packSVG(true) + '</button><p style="font-weight:800">톡! 눌러서 열어요</p>';
+    h += '<h2>' + (pk.res.kind === 'space' ? '🚀 우주 기사단 ' : '') + (pk.res.results.length > 1 ? '카드팩 11개!' : '카드팩 1개!') + '</h2><button data-act="pack-tear" aria-label="카드팩 열기" style="display:block;margin:0 auto">' + packSVG(true, pk.res.kind) + '</button><p style="font-weight:800">톡! 눌러서 열어요</p>';
   } else {
     var many = pk.res.results.length > 1, all = pk.flipped.every(Boolean);
     h += '<h2>' + (all ? '짜잔!' : '카드를 눌러 뒤집어요') + '</h2><div class="reveal ' + (many ? 'many' : 'one') + '">' +
       pk.res.results.map(function (r, i) {
-        var c = HW.CARD_MAP[r.id];
+        var c = HW.ALL_CARD_MAP[r.id];
         return '<button class="flip ' + c.rarity + (pk.flipped[i] ? ' on' : '') + '" data-act="pack-flip" data-arg="' + i + '" aria-label="' + (pk.flipped[i] ? esc(c.name) : (i + 1) + '번째 카드 뒤집기') + '">' +
           '<div class="fi"><div class="face back"><div class="card-back"><span>漢</span></div></div><div class="face front">' + cardHTML(c, null) + '</div></div>' +
           '<span class="tag ' + (r.dup ? 'dup' : 'new') + '">' + (r.dup ? '중복 +' + r.coins + '코인' : 'NEW!') + '</span></button>';
@@ -2997,7 +3170,7 @@ function flipCard(i) {
   pk.flipped[i] = true;
   var el = overlayRoot.querySelectorAll('.flip')[i];
   if (el) el.classList.add('on');
-  var r = HW.CARD_MAP[pk.res.results[i].id].rarity;
+  var r = HW.ALL_CARD_MAP[pk.res.results[i].id].rarity;
   beep(r === 'legend' ? 'legend' : r === 'epic' ? 'open' : 'coin');
   if (pk.flipped.every(Boolean)) setTimeout(renderPack, 650);
 }
@@ -3077,7 +3250,7 @@ function viewSettings() {
   var art = '<section class="panel"><h2>🎨 내 그림 카드 <span class="sub">직접 그린 그림으로 카드 그림 바꾸기</span></h2>' +
     '<p class="muted" style="margin-top:0;font-size:.85rem">종이에 그린 캐릭터를 사진으로 찍거나 그림 앱으로 그려서 올리면, 고른 카드의 그림이 바뀌어요. 시즌 카드에 쓰기 좋아요. (이 기기에서 작게 줄여 저장하고, 동기화되면 형제 패드에도 보여요)</p>' +
     '<div class="field"><label for="artCard">바꿀 카드</label><select id="artCard" style="padding:10px;border-radius:12px;border:2px solid var(--line);font:inherit">' + artCards.map(function (c) {
-      return '<option value="' + c.id + '">' + HW.cardNoStr(c.no) + ' ' + esc(c.name) + (c.season ? ' (시즌)' : '') + (p.art[c.id] ? ' ✏️' : '') + '</option>';
+      return '<option value="' + c.id + '">' + HW.cardNoStr(c.no) + ' ' + esc(c.name) + (c.theme === 'space' ? ' (우주 기사단)' : c.season ? ' (시즌)' : '') + (p.art[c.id] ? ' ✏️' : '') + '</option>';
     }).join('') + '</select></div>' +
     '<div class="row"><label class="btn primary" style="cursor:pointer">그림 고르기<input type="file" id="artFile" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn" data-act="art-clear">원래 그림으로</button></div>' +
     '<p class="muted" style="font-size:.8rem">내가 바꾼 카드: ' + (Object.keys(p.art).map(function (id) { return esc(HW.ALL_CARD_MAP[id].name); }).join(', ') || '없음') + '</p></section>';
@@ -3293,7 +3466,7 @@ var ACTS = {
   'pad-check': function () { try { padCheck(); } catch (err) { padFail(err); } },
   'pad-restart': function () { render(); },
   'cards-tab': function (a) { ui.cardsTab = a; render(); },
-  'pack': function (a) { openPack(Number(a)); },
+  'pack': function (a) { var m = String(a).split('-'); if (m.length === 2) openPack(Number(m[1]), m[0]); else openPack(Number(a)); },
   'pack-tear': function () {
     var s = overlayRoot.querySelector('.sealed'); beep('open');
     if (s) s.classList.add('tear');
@@ -3303,12 +3476,14 @@ var ACTS = {
   'pack-flipall': function () { var pk = ui.pack; if (!pk) return; pk.flipped.forEach(function (f, i) { if (!f) setTimeout(function () { flipCard(i); }, i * 120); }); },
   'pack-close': function () { ui.pack = null; overlayRoot.innerHTML = ''; render(); },
   'pack-binder': function () {
-    var first = ui.pack && HW.CARD_MAP[ui.pack.res.results[0].id];
+    var first = ui.pack && HW.ALL_CARD_MAP[ui.pack.res.results[0].id];
     ui.pack = null; overlayRoot.innerHTML = ''; ui.cardsTab = 'binder';
-    if (first) { ui.binderOwner = first.owner; ui.binderRarity = 'all'; ui.binderPage = Math.floor(binderCards().indexOf(first) / 8); }
+    if (first) { ui.binderOwner = first.season ? first.theme : first.owner; ui.binderRarity = 'all'; ui.binderSub = 'all'; ui.binderPage = Math.floor(binderCards().indexOf(first) / 8); }
     go('cards');
   },
-  'binder-owner': function (a) { ui.binderOwner = a; ui.binderPage = 0; render(); },
+  'binder-open': function (a) { ui.cardsTab = 'binder'; ui.binderOwner = a; ui.binderRarity = 'all'; ui.binderSub = 'all'; ui.binderPage = 0; render(); },
+  'binder-owner': function (a) { ui.binderOwner = a; ui.binderSub = 'all'; ui.binderPage = 0; render(); },
+  'binder-sub': function (a) { ui.binderSub = a; ui.binderPage = 0; render(); },
   'binder-rarity': function (a) { ui.binderRarity = a; ui.binderPage = 0; render(); },
   'binder-prev': function () { turnPage(-1); },
   'binder-next': function () { turnPage(1); },

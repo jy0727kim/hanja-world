@@ -134,11 +134,11 @@ ok(C.every((c, i) => c.no === i + 1), '카드 번호 1~102 연속');
 ['hajun', 'hagun', 'duo'].forEach(o => eq(C.filter(c => c.owner === o).length, 34, o + ' 34장'));
 eq(HW.THEMES.map(t => t.name).join(','), '계절,여행,직업,스포츠,모험,음식', '테마 6종');
 HW.THEMES.forEach(t => { eq(C.filter(c => c.theme === t.id).length, 17, t.name + ' 17장'); eq(t.subjects.length, 17, t.name + ' 주제 17개'); });
-eq(HW.RARITIES.map(r => r.name).join(','), '일반,희귀,영웅,전설', '등급 4종');
+eq(HW.RARITIES.map(r => r.name).join(','), '일반,레어,에픽,레전드', '등급 4종');
 ['hajun', 'hagun', 'duo'].forEach(o => {
   const g = C.filter(c => c.owner === o);
   ok(HW.RARITIES.every(r => g.some(c => c.rarity === r.id)), o + ' 모든 등급 포함');
-  eq(g.filter(c => c.rarity === 'legend').length, 2, o + ' 전설 2장');
+  eq(g.filter(c => c.rarity === 'legend').length, 2, o + ' 레전드 2장');
 });
 let artOK = true, artErr = '';
 HW.ALL_CARDS.forEach(c => {
@@ -151,12 +151,43 @@ ok(artOK, '모든 카드(시즌 포함) SVG 일러스트 정상 ' + artErr);
 const a1 = HW.cardArt(C[0]), a2 = HW.cardArt(C[0]);
 ok(a1.match(/id="([^"]+)"/)[1] !== a2.match(/id="([^"]+)"/)[1], '같은 카드를 두 번 그려도 그라데이션 id 고유');
 ok(HW.avatarSVG('hajun').includes('<svg') && HW.avatarSVG('hagun').includes('stroke="#1f2937" stroke-width="2"'), '하건 아바타 안경');
-eq(HW.SEASON_CARDS.length, 6, '시즌 카드 6장');
-eq(HW.SEASON_CARDS.map(c => c.id).join(), 's103,s104,s105,s106,s107,s108', '시즌 카드 번호는 102 뒤로 이어짐');
-eq(new Set(HW.ALL_CARDS.map(c => c.id)).size, 108, '전체 카드 id 고유 108');
-ok(HW.SEASON_CARDS.every(c => HW.RARITY_MAP[c.rarity] && c.season === '2026-winter'), '시즌 카드 등급/시즌 유효');
-eq(HW.collection(HW.createDefaultData().profiles.hajun, 'season').total, 6, '시즌 도감 6칸');
+eq(HW.SEASON_CARDS.length, 18, '시즌 카드 18장 (겨울 6 + 우주 기사단 12)');
+eq(HW.SEASON_CARDS.slice(0, 6).map(c => c.id).join(), 's103,s104,s105,s106,s107,s108', '시즌 카드 번호는 102 뒤로 이어짐');
+eq(new Set(HW.ALL_CARDS.map(c => c.id)).size, 120, '전체 카드 id 고유 120');
+ok(HW.SEASON_CARDS.every(c => HW.RARITY_MAP[c.rarity] && HW.SEASONS.some(s => s.id === c.season)), '시즌 카드 등급/시즌 유효');
+ok(HW.SEASON_CARDS.filter(c => c.season === '2026-winter').length === 6 && HW.SEASON_CARDS.filter(c => c.season === '2026-winter').every(c => c.theme === 'season'), '겨울 시즌 6장은 그대로');
+eq(HW.collection(HW.createDefaultData().profiles.hajun, 'season').total, 6, '시즌 도감 6칸 (겨울)');
 eq(HW.collection(HW.createDefaultData().profiles.hajun).total, 102, '기본 도감은 102장 그대로');
+
+/* 우주 기사단 테마 */
+{
+  const S = HW.SPACE_CARDS;
+  eq(S.length, 12, '우주 기사단 12장');
+  eq(S.map(c => c.id).join(), Array.from({ length: 12 }, (_, i) => 's' + (109 + i)).join(), '우주 기사단 번호 s109~s120 (겨울 시즌 뒤)');
+  ok(S.every(c => c.theme === 'space' && c.season === '2027-space'), '우주 기사단 카드 테마/시즌');
+  ['hajun', 'hagun', 'duo'].forEach(o => eq(S.filter(c => c.owner === o).length, 4, '우주 기사단 ' + o + ' 4장'));
+  ok(HW.RARITIES.every(r => S.some(c => c.rarity === r.id)), '우주 기사단에 모든 등급');
+  ok(['saber', 'ship', 'robot', 'planet', 'battle', 'robe'].every(sc => S.some(c => c.scene === sc)) && S.every(c => HW.SPACE_SCENES.includes(c.scene)), '장면 6종 (빛검·우주선·로봇·행성·대전투·망토) 모두 사용');
+  const banned = /제다이|jedi|스타\s*워즈|star\s*wars|다스\s*베이더|darth|베이더|vader|요다|yoda|루크|luke|스카이워커|skywalker|R2-?D2|C-?3PO|츄바카|chewbacca|한\s*솔로|han\s*solo|레아|leia|광선검|lightsaber|라이트세이버|데스\s*스타|death\s*star|X-?wing|TIE\s*파이터|tie\s*fighter|밀레니엄|millennium|포스(?!터)|the\s*force|디즈니|disney|루카스|lucas|그로구|grogu|만달로리안|mandalorian|\bBB-8\b|스톰\s*트루퍼|stormtrooper/i;
+  ok(!banned.test(HTML), '스타워즈/디즈니 캐릭터·용어·로고 이름 없음');
+  ok(S.every(c => !banned.test(c.name)), '우주 기사단 카드 이름은 오리지널');
+  const scenes = S.map(c => HW.cardArt(c));
+  ok(scenes.every(s => s.startsWith('<svg') && s.endsWith('</svg>') && !/NaN|undefined|<image|<text/.test(s)), '우주 기사단 SVG 정상 (외부 그림·글자 없음)');
+  const byScene = sc => HW.cardArt(S.find(c => c.scene === sc));
+  ok(/stroke="#38bdf8" stroke-width="3\.6"/.test(byScene('saber')), '빛검 장면에 빛나는 날');
+  ok(byScene('ship').includes('fill="#7dd3fc" stroke="#0369a1"'), '우주선 장면에 조종석');
+  ok(byScene('robot').includes('fill="#67e8f9"'), '로봇 친구 장면에 화면 얼굴');
+  ok(byScene('planet').includes('stroke="#fde68a" stroke-width="2.4"'), '행성 장면에 고리');
+  ok(byScene('battle').includes('fill="#a855f7"') && byScene('battle').includes('stroke-dasharray="6 5"'), '대전투 장면에 괴물·레이저');
+  ok(byScene('robe').includes('fill="#fbbf24"') && byScene('robe').includes(HW.robeSVG('#2563eb').slice(0, 40)), '망토 장면에 오리지널 기사 망토');
+  const duoSaber = HW.cardArt(S.find(c => c.owner === 'duo' && c.scene === 'saber'));
+  ok(duoSaber.includes('#38bdf8') && duoSaber.includes('#facc15') && duoSaber.includes('#ea580c'), '쌍빛검: 하준 파랑·하건 노랑 빛검 + 각자 망토');
+  eq(HW.collection(HW.createDefaultData().profiles.hajun, 'space').total, 12, '우주 기사단 도감 12칸');
+  eq(HW.setCards('space', 'all', 'hagun').length, 4, '우주 기사단 도감: 하건 필터 4장');
+  eq(HW.setCards('space', 'legend').map(c => c.name).join(), '별빛 대전투', '우주 기사단 레전드 = 별빛 대전투 (듀오)');
+  eq(HW.setCards('hajun').length, 34, '캐릭터 탭은 기본 카드만 (우주 기사단 섞이지 않음)');
+  ok(HW.avatarSVG('hajun', 'starknight').includes('#1e3a8a') && !HW.avatarSVG('hajun', 'basic').includes('#fbbf24'), '우주 기사 망토 의상');
+}
 ok(HW.avatarSVG('hajun', 'hero').includes('#7c3aed') && !HW.avatarSVG('hajun', 'basic').includes('#7c3aed'), '의상에 따라 아바타가 달라짐 (영웅 망토)');
 ok(HW.avatarSVG('hagun', 'winter').includes('#dc2626'), '겨울 털모자 색');
 
@@ -186,7 +217,7 @@ section('5. 코인 / 카드팩 / 중복 전환');
   p.coins = 100;
   r = HW.openPacks(d, 'hajun', 11, seq([0.01]), D('2026-12-01'));
   ok(r.ok && r.cost === 100 && r.results.length === 11, '11팩 = 100코인, 11장');
-  ok(r.results.some(x => x.rarity !== 'common'), '11팩 희귀 이상 1장 보장 (모두 일반 나오는 난수에서도)');
+  ok(r.results.some(x => x.rarity !== 'common'), '11팩 레어 이상 1장 보장 (모두 일반 나오는 난수에서도)');
   const dupSum = r.results.reduce((s, x) => s + x.coins, 0);
   eq(r.dupCoins, dupSum, '중복 코인 합계 일치');
   eq(p.coins, dupSum, '11팩 후 코인 = 중복 전환 코인');
@@ -198,6 +229,32 @@ section('5. 코인 / 카드팩 / 중복 전환');
   const rng2 = HW.mulberry32(7);
   for (let i = 0; i < 400; i++) HW.openPacks(d2, 'hagun', 11, rng2);
   eq(HW.collection(d2.profiles.hagun).owned, 102, '충분히 열면 102장 모두 수집 가능');
+  ok(!Object.keys(d2.profiles.hagun.cards).some(id => HW.ALL_CARD_MAP[id].theme === 'space'), '기본 팩에서는 우주 기사단 카드가 나오지 않음');
+
+  /* 우주 기사단 카드팩 */
+  const d3 = HW.createDefaultData(), q = d3.profiles.hajun;
+  q.coins = 10;
+  let sr = HW.openPacks(d3, 'hajun', 1, Math.random, D('2026-12-20'), 'space');
+  ok(!sr.ok && sr.error === 'season' && q.coins === 10, '우주 기사단 팩: 시즌 전에는 열 수 없음 (코인 그대로)');
+  sr = HW.openPacks(d3, 'hajun', 1, Math.random, D('2027-04-01'), 'space');
+  ok(!sr.ok && sr.error === 'season', '우주 기사단 팩: 시즌 끝나면 닫힘');
+  ok(!HW.openPacks(d3, 'hajun', 1, Math.random, D('2026-12-27'), 'nope').ok, '없는 팩 종류 거부');
+  ok(HW.packOpen('space', '2026-12-27') && HW.packOpen('space', '2027-03-31') && HW.packOpen('base', '2030-01-01'), '팩 열림 기간');
+  sr = HW.openPacks(d3, 'hajun', 1, seq([0.0, 0.0]), D('2026-12-27'), 'space');
+  ok(sr.ok && sr.kind === 'space' && sr.cost === 10 && HW.ALL_CARD_MAP[sr.results[0].id].theme === 'space', '우주 기사단 팩 1개 = 10코인, 우주 기사단 카드');
+  q.coins = 100;
+  sr = HW.openPacks(d3, 'hajun', 11, seq([0.01]), D('2026-12-27'), 'space');
+  ok(sr.ok && sr.results.length === 11 && sr.results.every(x => HW.ALL_CARD_MAP[x.id].theme === 'space'), '우주 기사단 11팩: 모두 우주 기사단 카드');
+  ok(sr.results.some(x => x.rarity !== 'common'), '우주 기사단 11팩도 레어 이상 1장 보장');
+  const r3 = HW.mulberry32(9), cnt3 = { common: 0, rare: 0, epic: 0, legend: 0 };
+  for (let i = 0; i < 20000; i++) cnt3[HW.drawCard(r3, false, HW.SPACE_CARDS).rarity]++;
+  ok(Math.abs(cnt3.common / 20000 - .60) < .02 && cnt3.legend > 0, '우주 기사단 팩 등급 확률 유지 ' + JSON.stringify(cnt3));
+  q.coins = 100000;
+  const r4 = HW.mulberry32(3);
+  for (let i = 0; i < 200; i++) HW.openPacks(d3, 'hajun', 11, r4, D('2027-01-10'), 'space');
+  eq(HW.collection(q, 'space').owned, 12, '우주 기사단 12장 모두 수집 가능');
+  eq(HW.collection(q).owned, 0, '우주 기사단 팩은 기본 도감 수집률에 영향 없음');
+  ok(HW.costumeOK(q, 'starknight', '2027-01-10') && !HW.costumeOK(q, 'starknight', '2026-12-20'), '우주 기사 망토는 시즌 동안만');
   ok(d2.profiles.hagun.coins >= 0, '코인 음수 없음');
 }
 
@@ -690,7 +747,9 @@ section('19. 시즌 · 의상 · 아이 그림 카드');
   p.xp = 5000;
   ok(HW.setCostume(d, 'hajun', 'hero', D('2026-12-27')) && p.costume === 'hero', 'Lv.8 이상 영웅 망토');
   ok(!HW.setCostume(d, 'hajun', 'nope'), '없는 의상 거부');
-  eq(HW.activeSeasons('2026-12-27').map(s => s.id).join(), '2026-winter', '지금은 2026 겨울 시즌');
+  eq(HW.activeSeasons('2026-12-26').map(s => s.id).join(), '2026-winter', '12/26까지는 겨울 시즌만');
+  eq(HW.activeSeasons('2026-12-27').map(s => s.id).join(), '2026-winter,2027-space', '12/27부터 겨울 + 우주 기사단 시즌');
+  eq(HW.activeSeasons('2027-03-15').map(s => s.id).join(), '2027-space', '3월에는 우주 기사단 시즌만');
   const url = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
   ok(HW.isArtUrl(url) && HW.isArtUrl('data:image/png;base64,iVBORw0KGgo='), '그림 data URL 허용');
   ok(!HW.isArtUrl('javascript:alert(1)') && !HW.isArtUrl('data:image/svg+xml;base64,PHN2Zz4=') && !HW.isArtUrl('data:image/png;base64,' + 'A'.repeat(200001)) && !HW.isArtUrl('https://x.y/a.png'), 'SVG/외부 URL/너무 큰 그림 거부');
@@ -828,13 +887,38 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     ok(/No\.\d{3}/.test(app()), '빈칸 No.번호 표시');
     ok(app().includes('NEW'), 'NEW 배지');
     click('binder-owner', 'duo'); ok(app().includes('듀오 카드'), '캐릭터별 탭(듀오)');
-    click('binder-rarity', 'legend'); ok(app().includes('1 / 1'), '등급 필터(전설 2장 → 1페이지)');
+    ok(['일반', '레어', '에픽', '레전드'].every(n => app().includes(n)), '등급 필터 이름(일반·레어·에픽·레전드)');
+    click('binder-rarity', 'legend'); ok(app().includes('1 / 1'), '등급 필터(레전드 2장 → 1페이지)');
     click('binder-rarity', 'all'); ok(app().includes('1 / 5'), '34장 → 5페이지');
     click('binder-next');
     return await_(300);
   }).then(() => {
     ok(els.pageNo && els.pageNo.textContent === '2 / 5' && els.binderPage.innerHTML.includes('2쪽'), '페이지 넘기기 (2/5쪽)');
     click('binder-owner', 'season'); ok(app().includes('시즌'), '도감: 시즌 카드 탭');
+    ok(app().includes('data-arg="space"') && app().includes('우주 기사단 <small>'), '도감: 우주 기사단 탭');
+    click('binder-owner', 'space');
+    ok(app().includes('우주 기사단 카드') && app().includes('data-act="binder-sub"') && app().includes('1 / 2'), '도감: 우주 기사단 12장 → 2페이지 + 주인 필터');
+    click('binder-sub', 'duo'); ok(app().includes('1 / 1') && app().includes('0 / 4장'), '우주 기사단: 듀오 필터 4칸');
+    click('binder-rarity', 'legend'); ok(app().includes('0 / 1장'), '우주 기사단: 등급 + 주인 필터 함께');
+    click('binder-owner', 'hajun'); ok(!app().includes('data-act="binder-sub"') && app().includes('1 / 1'), '캐릭터 탭에서는 주인 필터 숨김, 등급 필터 유지');
+    click('binder-rarity', 'all');
+    click('cards-tab', 'shop');
+    if (HW.packOpen('space', HW.dayKey(new Date()))) {
+      ok(app().includes('우주 기사단 카드팩') && app().includes('data-arg="space-11"') && app().includes('우주 기사단 카드팩</text>'), '상점: 우주 기사단 카드팩 (시즌 중)');
+      click('pack', 'space-1');
+      ok(ov().includes('우주 기사단 카드팩 1개!'), '우주 기사단 팩 열기 연출');
+      click('pack-tear');
+      return await_(700).then(() => {
+        click('pack-flip', '0');
+        return await_(800);
+      }).then(() => {
+        ok(ov().includes('우주 기사단') && ov().includes('짜잔'), '우주 기사단 카드 뒤집기');
+        click('pack-binder');
+        ok(app().includes('우주 기사단 카드') && app().includes('slot-btn'), '팩 → 우주 기사단 도감으로 이동');
+      });
+    }
+    ok(!app().includes('data-arg="space-11"'), '상점: 시즌 밖에서는 우주 기사단 팩 숨김');
+  }).then(() => {
     click('nav', 'home');
     ok(app().includes('설정·동기화 열기') && app().includes('동기화가 꺼져 있어요'), '홈: 동기화 꺼짐 안내 + 설정 바로가기');
     click('nav', 'settings');

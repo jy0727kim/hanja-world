@@ -32,7 +32,17 @@ ok(/name="viewport"/.test(HTML), 'viewport 메타(반응형)');
 ok(/@media \(min-width:/.test(HTML) && /@media \(max-width:/.test(HTML), '반응형 미디어쿼리');
 ok(HTML.includes('글코 제작'), '"글코 제작" 표기');
 ok(!/ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(HTML), '코드에 GitHub 토큰 없음');
-ok(!/<img\b/i.test(HTML) && !/\.(jpe?g|png|webp)["')]/i.test(HTML), '실사진/외부 이미지 없음');
+{
+  /* 그림 파일 참조(assets/·외부 URL)는 전혀 없고, 디자인 그림 3장만 DESIGN_ART 안에 data:image/webp;base64 로 내장. <img> 태그 금지 */
+  const refs = HTML.match(/[\w.\/:-]+\.(jpe?g|png|webp|gif|svg)(?=["')?#])/gi) || [];
+  ok(!/<img\b/i.test(HTML) && refs.length === 0, '그림 파일 참조 없음 (assets/·외부 그림 URL 없음) ' + refs.join(','));
+  ok(!/https?:\/\/[^"'\s)]*\.(jpe?g|png|webp|gif|svg)/i.test(HTML) && !/url\(\s*['"]?https?:/i.test(HTML), '외부 그림 URL 금지');
+  const uris = HTML.match(/data:image\/[\w+.-]+;base64,[A-Za-z0-9+\/=]*/g) || [];
+  eq(uris.length, 3, '내장 base64 그림은 딱 3개');
+  ok(uris.every(u => /^data:image\/webp;base64,[A-Za-z0-9+\/]+={0,2}$/.test(u)), '내장 그림은 data:image/webp;base64 만');
+  const inArt = ['duo', 'hajun', 'hagun'].map(k => (HTML.match(new RegExp("\\n  " + k + ": \\{ src: '(data:image\\/webp;base64,[A-Za-z0-9+\\/=]+)'")) || [])[1]);
+  ok(inArt.every(Boolean) && new Set(inArt).size === 3 && uris.every(u => inArt.includes(u)), '내장 그림 3개는 모두 DESIGN_ART.duo/hajun/hagun 자리에만 (서로 다른 그림)');
+}
 ok(!/매일국어/.test(HTML), '타사 캐릭터/브랜드 이름 없음');
 ok(!/<script[^>]+src=/i.test(HTML), '외부 스크립트 의존 없음 (단일 파일)');
 {
@@ -186,7 +196,11 @@ eq(HW.collection(HW.createDefaultData().profiles.hajun).total, 102, '기본 도�
   ok(!banned.test(HTML), '스타워즈/디즈니 캐릭터·용어·로고 이름 없음');
   ok(S.every(c => !banned.test(c.name)), '우주 기사단 카드 이름은 오리지널');
   const scenes = S.map(c => HW.cardArt(c));
-  ok(scenes.every(s => s.startsWith('<svg') && s.endsWith('</svg>') && !/NaN|undefined|<image|<text/.test(s)), '우주 기사단 SVG 정상 (외부 그림·글자 없음)');
+  /* 허용: 내장 디자인 그림 3개(<image class="design-art" href="data:image/webp;base64,…">)만. 그 밖의 <image>·외부 URL·<text>는 금지 */
+  const localArt = /<image class="design-art" href="data:image\/webp;base64,[A-Za-z0-9+\/=]+"[^>]*\/>/g;
+  const stripped = scenes.map(s => s.replace(localArt, '').replace(' xmlns="http://www.w3.org/2000/svg"', ''));
+  ok(scenes.every((s, i) => s.startsWith('<svg') && s.endsWith('</svg>') && !/NaN|undefined|<image|<text|href=|https?:|\/\//.test(stripped[i])), '우주 기사단 SVG 정상 (로컬 디자인 그림 3개 외 외부 그림·글자 없음)');
+  eq(scenes.filter(s => (s.match(localArt) || []).length === 1).length, 3, '우주 기사단 중 디자인 그림 카드는 3장 (각 1개)');
   const byScene = sc => HW.cardArt(S.find(c => c.scene === sc));
   ok(/stroke="#38bdf8" stroke-width="3\.6"/.test(byScene('saber')), '빛검 장면에 빛나는 날');
   ok(byScene('ship').includes('fill="#7dd3fc" stroke="#0369a1"'), '우주선 장면에 조종석');
@@ -1122,6 +1136,56 @@ section('30. 새 기능 모두 사용 후 JSON 왕복 / 병합');
 }
 
 /* ------------------------------------------------------------------ */
+section('31. 디자인 그림 (우주 기사단 레전드·에픽 + 홈 대표 그림, SVG 대체)');
+{
+  const csp = (HTML.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+  ok(/img-src data: blob:;/.test(csp) && !/img-src[^;]*(https?:|'self'|\*)/.test(csp), 'CSP 이미지: data/blob 만 (내장 그림, 외부·같은 사이트 파일 금지)');
+  const byName = n => HW.SPACE_CARDS.find(c => c.name === n);
+  const legend = byName('별빛 대전투'), hj = byName('은하 수호 망토'), hg = byName('버섯 행성 탐험');
+  ok(legend.rarity === 'legend' && legend.owner === 'duo' && legend.art === 'duo', '우주 기사단 레전드(듀오) = 듀오 그림');
+  ok(hj.rarity === 'epic' && hj.owner === 'hajun' && hj.art === 'hajun', '하준 우주 에픽 = 하준 그림');
+  ok(hg.rarity === 'epic' && hg.owner === 'hagun' && hg.art === 'hagun', '하건 우주 에픽 = 하건 그림');
+  eq(HW.SPACE_HERO_CARD, legend, '대표 카드 = 우주 기사단 레전드');
+  eq(HW.ALL_CARDS.filter(c => c.art).length, 3, '디자인 그림 카드는 딱 3장 (나머지는 SVG)');
+  for (const [c, src] of [[legend, HW.DESIGN_ART.duo.src], [hj, HW.DESIGN_ART.hajun.src], [hg, HW.DESIGN_ART.hagun.src]]) {
+    const svg = HW.cardArt(c);
+    const img = svg.indexOf('<image class="design-art" href="' + src + '"');
+    ok(img > 0 && svg.indexOf('<rect width="160" height="120"') < img && /<circle|<path/.test(svg.slice(0, img)), c.name + ': SVG 그림 위에 디자인 그림을 겹침 (못 읽으면 SVG가 보임)');
+    const y = Number((svg.match(/class="design-art"[^>]* y="(-?[\d.]+)"/) || [])[1]), h = Number((svg.match(/class="design-art"[^>]* height="([\d.]+)"/) || [])[1]);
+    ok(y <= 0 && y + h >= 120 && /width="160"/.test(svg.slice(img)), c.name + ': 그림이 카드 틀을 빈틈없이 덮음 (y=' + y + ', h=' + h + ')');
+  }
+  const plain = HW.SPACE_CARDS.find(c => c.name === '빛검 수련생'), base = HW.CARDS[0];
+  ok(!HW.cardArt(plain).includes('design-art') && !HW.cardArt(base).includes('design-art'), '다른 우주 카드·기본 카드는 SVG 그대로');
+  const kid = 'data:image/png;base64,iVBORw0KGgo=';
+  const kidSvg = HW.cardArt(legend, kid);
+  ok(kidSvg.includes(kid) && !kidSvg.includes('design-art'), '아이가 직접 그린 그림이 있으면 그것이 우선');
+  const hero = HW.heroArt();
+  const hi = hero.indexOf('href="' + HW.DESIGN_ART.duo.src + '"');
+  ok(hi > 0 && hero.indexOf('<rect width="320" height="140"') < hi && hero.indexOf('aria-label="우주 기사단') > 0, '홈 대표 그림: 듀오 그림 + SVG 형제 기사 대체 그림');
+  ok(Object.values(HW.DESIGN_ART).every(a => a.w <= 800 && /^data:image\/webp;base64,[A-Za-z0-9+\/]+={0,2}$/.test(a.src)), '디자인 그림 = 내장 base64 WebP, 최대 가로 800px');
+  /* 내장 데이터가 진짜 WebP인지, 크기(가로·세로)가 DESIGN_ART 값과 맞는지, 합계 크기 확인 */
+  const webpSize = (b) => {
+    const t = b.toString('latin1', 12, 16);
+    if (t === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+    if (t === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+    if (t === 'VP8L') { const v = b.readUInt32LE(21); return [1 + (v & 0x3fff), 1 + ((v >> 14) & 0x3fff)]; }
+    return [0, 0];
+  };
+  let total = 0;
+  for (const [k, a] of Object.entries(HW.DESIGN_ART)) {
+    const bin = Buffer.from(a.src.slice(a.src.indexOf(',') + 1), 'base64');
+    total += bin.length;
+    const [w, h] = webpSize(bin);
+    ok(bin.toString('latin1', 0, 4) === 'RIFF' && bin.toString('latin1', 8, 12) === 'WEBP' && bin.readUInt32LE(4) + 8 === bin.length, k + ': 내장 데이터가 온전한 WebP');
+    ok(w === a.w && h === a.h, k + ': 그림 크기 = DESIGN_ART (' + w + 'x' + h + ')');
+    const file = path.join(__dirname, 'assets', 'space-' + k + '.webp');
+    if (fs.existsSync(file)) ok(fs.readFileSync(file).equals(bin), k + ': 내장 데이터 = assets/ 최적화본 (다시 만들었으면 node tools/embed_art.js)');
+  }
+  ok(total < 900 * 1024, '내장 그림 합계 900KB 미만 (' + Math.round(total / 1024) + 'KB)');
+  ok(HTML.length < 1.5 * 1024 * 1024, 'index.html 1.5MB 미만 (' + Math.round(Buffer.byteLength(HTML) / 1024) + 'KB)');
+}
+
+/* ------------------------------------------------------------------ */
 section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
 {
   const els = {}, listeners = {};
@@ -1169,6 +1233,15 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
   ok(ov().includes('누가 공부할까요?') && ov().includes('엄마로 보기'), '첫 화면 프로필 선택 (+ 부모 보기)');
   click('pick-profile', 'hajun');
   ok(app().includes('형제 대결 보드') && app().includes('협동 보스전'), '홈: 형제 대결 보드 + 보스전');
+  ok(app().indexOf('home-hero') >= 0 && app().indexOf('home-hero') < app().indexOf('형제 대결 보드') && app().includes('href="' + HW.DESIGN_ART.duo.src + '"') && app().includes('data-act="binder-open" data-arg="space"'), '홈: 맨 위 우주 기사단 대표 그림 (듀오) + 도감 버튼');
+  {
+    const spaceOpen = HW.packOpen('space', HW.dayKey(new Date()));
+    ok(app().includes('data-act="space-shop"') === spaceOpen, '홈 대표 그림: 시즌 중에만 우주 카드팩 버튼');
+    click('binder-open', 'space'); ok(app().includes('카드 도감') && app().includes('우주 기사단 카드</span>'), '홈 → 우주 기사단 도감으로 이동');
+    if (spaceOpen) { click('space-shop'); ok(app().includes('우주 기사단 카드팩') && app().includes('카드팩 상점'), '홈 → 우주 기사단 카드팩 상점으로 이동'); }
+    click('binder-owner', 'hajun'); click('cards-tab', 'shop');   /* 뒤 테스트를 위해 기본 상태로 되돌림 */
+    click('nav', 'home');
+  }
   ok(app().includes('오늘 미션') && app().includes('카드 수집률') && app().includes('이번 주 리그'), '홈: 미션/수집률/주간 리그 비교');
   ok(app().includes('나의 모험 기록') && app().includes('0일</b> 연속 공부') && app().includes('보호권 0/2'), '홈: 🔥 연속 일수 + 🧊 보호권');
   ok(app().includes('새싹 견습생') && app().includes('다음 진화 「초록빛 수련생」까지 <b>2레벨</b>'), '홈: 진화 단계 + 다음 진화까지 남은 레벨');

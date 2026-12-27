@@ -290,6 +290,66 @@ git commit -m "한자 월드 2차: 급수 확장, 예문 학습, SRS, 형제 대
 - **테스트 추가 (1장 정적 파일 점검, 8개)**: 현재 급수·아바타·불꽃·상자 규칙에 `animation`이 없음(또는 `none`), 현재 급수 고정 주황 테두리, `mapPulse` 삭제, 동작 줄이기 규칙(반복 1회 + 대상 4곳 `animation:none`).
 - **테스트 실행**: 이번 세션에서는 `node smoke.test.js` 실행 권한이 승인되지 않아 **실행하지 못했습니다.** 직전 기록은 1561개 통과 / 0개 실패이고, 이번 변경 후에는 1569개가 기대값입니다. 직접 `node smoke.test.js`로 확인해 주세요.
 
+## 0-5. 추가: Jenny 디자인 그림 적용 (2026-12-27)
+
+`design/`에 있는 Jenny의 카드 그림 3장을 우주 기사단 카드 3장과 홈 대표 그림에 넣었습니다. 나머지 카드는 지금처럼 SVG 그림입니다.
+
+| 원본 (`design/`) | 그림 | 최적화본 (`assets/`) | 쓰는 곳 |
+|---|---|---|---|
+| `…9b12a243….webp` (1408×1760, 937KB) | 형제 우주 기사 듀오 + 로봇 | `space-duo.webp` (800×1000) | **별빛 대전투** (듀오 레전드, 대표 카드) + **홈 맨 위 대표 그림** |
+| `…a1754544….webp` (1248×1648, 646KB) | 하준 단독, 파란 망토 | `space-hajun.webp` (800×1056) | **은하 수호 망토** (하준 우주 에픽) |
+| `…a7ed457f….webp` (1376×1840, 694KB) | 하건 단독, 빨간 망토 + 로봇 | `space-hagun.webp` (800×1070) | **버섯 행성 탐험** (하건 우주 에픽, 버섯 배경과 잘 맞음) |
+
+- **SVG 대체**: 카드는 원래 SVG 그림을 먼저 그리고, 그 위에 디자인 그림(`<image>`)을 겹칩니다. 그림 파일이 없거나 못 읽으면 SVG `<image>`가 아무것도 그리지 않으므로 밑의 SVG 그림이 그대로 보입니다. 스크립트가 필요 없습니다. 홈 대표 그림도 밑에 SVG 우주 배경 + 형제 기사를 깔았습니다.
+- **카드 틀 맞춤**: 카드 그림 칸은 가로형(160×120)이고 원본은 세로형이라 가로를 꽉 채우고 얼굴 높이(`fy`)가 가운데 오게 세로로 잘랐습니다. 빈틈이 생기지 않도록 범위를 제한합니다.
+- **아이 그림 우선**: 설정에서 아이가 직접 그린 그림으로 바꾼 카드는 그 그림이 계속 우선입니다.
+- **홈 대표 그림**: 홈 맨 위에 듀오 그림 + "🚀 우주 기사단" 제목 띠 + 버튼(시즌 중이면 "우주 기사단 카드팩", 항상 "우주 기사단 도감"). 도감 버튼은 이제 다른 화면에서 눌러도 카드 화면으로 이동합니다.
+- **CSP**: `img-src`에 `'self'`를 더했습니다(같은 사이트 파일만). 외부 이미지는 여전히 막힙니다. `file://`로 직접 열면 브라우저에 따라 막힐 수 있는데, 그때는 SVG 그림이 보입니다.
+- **최적화 스크립트**: `tools/optimize_art.py` (Pillow, 가로 최대 800px, WebP 품질 78, method 6). 원본 3장 합계 약 2.3MB → 예상 합계 약 250~450KB.
+
+### ~~⚠️ 아직 못 한 것: `assets/` 그림 파일 생성~~ → 해결됨 (아래 "갱신" 참고)
+이번 세션에서는 이미지 변환 도구(`python3`/Pillow, `ffmpeg`, `gm`) 실행 권한이 승인되지 않아 **최적화본을 만들지 못했습니다.** `assets/` 폴더는 비어 있고, 지금 화면은 SVG 대체 그림으로 보입니다. 원본(2.3MB)을 그대로 복사하지는 않았습니다. 아래 둘 중 하나를 실행하면 그림이 나옵니다.
+
+```sh
+python3 -I tools/optimize_art.py          # Pillow 필요 (pip install pillow)
+# 또는 ffmpeg:
+ffmpeg -i design/media-generation-0-9b12a243-0e68-4e96-aa7a-f3d6f4c5f78f.webp -vf scale=800:-2 -c:v libwebp -quality 78 assets/space-duo.webp
+ffmpeg -i design/media-generation-0-a1754544-be7b-42da-bea2-4035618ee809.webp -vf scale=800:-2 -c:v libwebp -quality 78 assets/space-hajun.webp
+ffmpeg -i design/media-generation-0-a7ed457f-fefe-4edd-8453-62982ad1c49d.webp -vf scale=800:-2 -c:v libwebp -quality 78 assets/space-hagun.webp
+```
+두 방법 모두 결과 크기는 800×1000 / 800×1056 / 800×1070이고, 코드의 `DESIGN_ART` 크기와 같습니다.
+
+### 테스트 추가 (`smoke.test.js`)
+- **1장 정적 점검 수정**: "이미지 없음" → "이미지는 `assets/space-(duo|hajun|hagun).webp`만, `<img>`·외부 URL 금지".
+- **31장 디자인 그림 (신규)**: CSP `img-src 'self' data: blob:`, 레전드/하준 에픽/하건 에픽 ↔ 그림 연결, 대표 카드 = 우주 레전드, 디자인 그림 카드는 딱 3장, 세 카드 모두 SVG 위에 그림을 겹침(대체 구조) + 틀을 빈틈없이 덮음, 다른 카드는 SVG 그대로, 아이 그림 우선, 홈 대표 그림 구조, 800px 이하 WebP 경로, `assets/` 파일이 있으면 합계 900KB 미만(없으면 건너뜀).
+- **21장 화면 스모크**: 홈 맨 위 대표 그림 + 도감 버튼, 시즌 중에만 카드팩 버튼, 홈 → 우주 도감 / 홈 → 우주 카드팩 상점 이동.
+- **테스트 실행**: 이번 세션에서는 `node` 실행 권한도 승인되지 않아 **실행하지 못했습니다.** 코드를 읽어서 확인만 했으니 `node smoke.test.js`로 꼭 확인해 주세요.
+
+### 갱신: `assets/` 생성 후 실패 1건 수정 (2026-12-27)
+- **상황**: `assets/`에 최적화본 3개가 생겼습니다(`space-duo.webp` 154,524B · `space-hajun.webp` 126,220B · `space-hagun.webp` 126,070B, 합계 약 397KB, 900KB 기준 안). 위 "⚠️ 아직 못 한 것"은 해결됐습니다. 로컬 실행에서 **"우주 기사단 SVG 정상 (외부 그림·글자 없음)"** 1건이 실패했습니다.
+- **판단: 테스트 기대값이 낡았습니다. 코드는 의도대로입니다.** 이 검사(4장 우주 기사단 묶음)는 디자인 그림 적용 전에 만든 것이라 우주 카드 SVG에 `<image>`가 하나라도 있으면 실패했습니다. 이제 카드 3장(별빛 대전투·은하 수호 망토·버섯 행성 탐험)은 SVG 위에 로컬 그림 `<image class="design-art">`를 겹치므로 걸립니다.
+- **수정** (`smoke.test.js` 4장):
+  - 허용: `<image class="design-art" href="assets/space-(duo|hajun|hagun).webp" …/>` 정확히 이 형태만 지운 뒤 검사합니다.
+  - 여전히 금지: 그 밖의 모든 `<image>`, `<text>`, `href=`, `http(s):`, `//` (SVG 기본 `xmlns` 선언만 예외), `NaN`/`undefined`.
+  - 추가: 로컬 그림이 들어간 우주 카드는 정확히 3장이고 카드마다 1개인지 확인합니다.
+- **테스트 실행**: 이번 세션에서도 `node smoke.test.js`가 "This command requires approval"로 막혀 **다시 실행하지 못했습니다.** `index.html`의 `cardArt`·`designArtImage` 출력과 새 정규식을 손으로 대조했습니다(`href=`는 이 두 곳에만 있음). 기대 결과는 기존 실패 1건이 통과하고 새 검사 1건이 더해지는 것입니다. 로컬에서 확인해 주세요.
+
+### 갱신: 그림 3장을 `index.html` 안에 base64로 내장 (2026-12-27)
+- **이유**: GitHub 푸시 도구는 UTF-8 텍스트 파일만 받습니다. 바이너리 `assets/*.webp`는 올릴 수 없으므로, 최적화본 3장(합계 397KB)을 `DESIGN_ART.duo/hajun/hagun.src`에 `data:image/webp;base64,…`로 직접 넣습니다. base64로 약 530KB가 늘어 `index.html`은 약 0.9MB가 됩니다. 이제 이 파일 하나만 올리면 그림이 나옵니다.
+- **넣는 방법**: `node tools/embed_art.js` (의존성 없음). 같은 동작의 `python3 -I tools/embed_art.py`도 있습니다. `assets/space-*.webp`를 읽어 WebP 머리(`RIFF…WEBP`)를 확인하고, `src` 자리만 바꿉니다. 여러 번 실행해도 결과가 같으니 그림을 다시 최적화하면 한 번 더 실행하면 됩니다. `assets/`·`design/`은 로컬 원본으로 남겨 두고 푸시하지 않습니다.
+- **CSP**: `img-src 'self' data: blob:` → `img-src data: blob:`. 이제 같은 사이트 그림 파일을 읽지 않으므로 `'self'`를 뺐습니다. 외부 이미지는 계속 막힙니다. `file://`로 열어도 그림이 나옵니다.
+- **SVG 대체 유지**: 구조는 그대로입니다. SVG 그림 위에 `<image class="design-art">`를 겹치므로 그림을 못 읽으면 밑의 SVG가 보입니다.
+- **테스트 수정** (`smoke.test.js`):
+  - 1장: 그림 파일 참조(`assets/`·외부 URL·`.png/.jpg/.webp/.gif/.svg`)는 0개, 외부 그림 URL·`url(https:…)` 금지. 파일 안 base64 그림은 **딱 3개**, 모두 `data:image/webp;base64`이고 `DESIGN_ART.duo/hajun/hagun` 자리에만 있으며 서로 다릅니다.
+  - 4장: 허용하는 `<image>`는 `class="design-art" href="data:image/webp;base64,…"` 형태만.
+  - 31장: CSP `img-src data: blob:` (`'self'`·`http(s):`·`*` 없음). 카드/홈 그림 `href`는 `DESIGN_ART.src`. 각 내장 데이터가 온전한 WebP이고 가로·세로가 `DESIGN_ART.w/h`(800×1000/1056/1070)와 같은지, `assets/` 파일이 있으면 내장 데이터와 같은 바이트인지, 합계 900KB 미만, `index.html` 1.5MB 미만인지 확인합니다.
+  - 21장: 홈 대표 그림 확인을 내장 듀오 그림 기준으로 바꿨습니다.
+- **⚠️ 아직 안 된 것**: 이번 세션에서는 `node`·`python3` 실행 권한이 승인되지 않아 **내장 스크립트를 실행하지 못했습니다.** 지금 `index.html`의 `src`는 아직 `assets/space-*.webp` 경로이고(CSP는 이미 `'self'`를 뺐으므로 그림 대신 SVG가 보임), 새 테스트는 내장 후 상태를 기대합니다. 아래 순서로 실행해 주세요.
+  ```sh
+  node tools/embed_art.js   # 그림 3장 내장
+  node smoke.test.js        # 테스트
+  ```
+
 ## 1. 이번에 바꾼 것 (전 → 후)
 
 | | 1차 | 2차 |

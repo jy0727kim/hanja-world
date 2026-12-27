@@ -22,6 +22,11 @@ function script(id) {
 function loadCore() { const ctx = vm.createContext({}); vm.runInContext(script('subject-hanja'), ctx); vm.runInContext(script('hw-core'), ctx); return ctx.HW; }
 const HW = loadCore();
 const D = (s) => new Date(s + 'T10:00:00');
+/* 내장 디자인 그림(DESIGN_ART) 3개의 base64 data URI 는 글자 검사(NaN·금지어 등)에서 우연히 걸릴 수 있으므로
+   그 3개 문자열과 정확히 같은 부분만 자리표시로 바꿔서 검사한다. 그 밖의 data URI·본문은 그대로 검사된다. */
+const ART_SRCS = Object.keys(HW.DESIGN_ART).map(k => HW.DESIGN_ART[k].src);
+const ART_SRC_OK = /^data:image\/webp;base64,[A-Za-z0-9+\/]+={0,2}$/;
+function stripArt(s) { return ART_SRCS.reduce((t, src) => t.split(src).join('data:image/webp;base64,ART'), s); }
 function seq(values) { let i = 0; return () => values[i++ % values.length]; }
 const J = (x) => JSON.stringify(x);
 
@@ -168,7 +173,7 @@ let artOK = true, artErr = '';
 HW.ALL_CARDS.forEach(c => {
   const s = HW.cardArt(c);
   const opens = (s.match(/<g\b/g) || []).length, closes = (s.match(/<\/g>/g) || []).length;
-  if (!s.startsWith('<svg') || !s.endsWith('</svg>') || !/linearGradient/.test(s) || opens !== closes || /NaN|undefined/.test(s)) { artOK = false; artErr = c.id; }
+  if (!s.startsWith('<svg') || !s.endsWith('</svg>') || !/linearGradient/.test(s) || opens !== closes || /NaN|undefined/.test(stripArt(s))) { artOK = false; artErr = c.id; }
   if (c.owner === 'duo' && (s.match(/translate\(\d+ \d+\) scale/g) || []).length < 2) { artOK = false; artErr = c.id + ' 듀오 캐릭터 2명'; }
 });
 ok(artOK, '모든 카드(시즌 포함) SVG 일러스트 정상 ' + artErr);
@@ -193,7 +198,9 @@ eq(HW.collection(HW.createDefaultData().profiles.hajun).total, 102, '기본 도�
   ok(HW.RARITIES.every(r => S.some(c => c.rarity === r.id)), '우주 기사단에 모든 등급');
   ok(['saber', 'ship', 'robot', 'planet', 'battle', 'robe'].every(sc => S.some(c => c.scene === sc)) && S.every(c => HW.SPACE_SCENES.includes(c.scene)), '장면 6종 (빛검·우주선·로봇·행성·대전투·망토) 모두 사용');
   const banned = /제다이|jedi|스타\s*워즈|star\s*wars|다스\s*베이더|darth|베이더|vader|요다|yoda|루크|luke|스카이워커|skywalker|R2-?D2|C-?3PO|츄바카|chewbacca|한\s*솔로|han\s*solo|레아|leia|광선검|lightsaber|라이트세이버|데스\s*스타|death\s*star|X-?wing|TIE\s*파이터|tie\s*fighter|밀레니엄|millennium|포스(?!터)|the\s*force|디즈니|disney|루카스|lucas|그로구|grogu|만달로리안|mandalorian|\bBB-8\b|스톰\s*트루퍼|stormtrooper/i;
-  ok(!banned.test(HTML), '스타워즈/디즈니 캐릭터·용어·로고 이름 없음');
+  eq(ART_SRCS.length, 3, '제외 대상 디자인 그림 data URI 는 정확히 3개 (duo·hajun·hagun)');
+  ok(ART_SRCS.every(src => ART_SRC_OK.test(src) && src.length > 1000 && HTML.split(src).length === 2), '디자인 그림 data URI 는 순수 WebP base64 이고 HTML 에 한 번씩만 있음');
+  ok(!banned.test(stripArt(HTML)), '스타워즈/디즈니 캐릭터·용어·로고 이름 없음 (디자인 그림 base64 3개 제외)');
   ok(S.every(c => !banned.test(c.name)), '우주 기사단 카드 이름은 오리지널');
   const scenes = S.map(c => HW.cardArt(c));
   /* 허용: 내장 디자인 그림 3개(<image class="design-art" href="data:image/webp;base64,…">)만. 그 밖의 <image>·외부 URL·<text>는 금지 */

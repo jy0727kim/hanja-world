@@ -34,8 +34,22 @@ ok(HTML.includes('글코 제작'), '"글코 제작" 표기');
 ok(!/ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(HTML), '코드에 GitHub 토큰 없음');
 ok(!/<img\b/i.test(HTML) && !/\.(jpe?g|png|webp)["')]/i.test(HTML), '실사진/외부 이미지 없음');
 ok(!/매일국어/.test(HTML), '타사 캐릭터/브랜드 이름 없음');
-ok(!/<script[^>]+src=/i.test(HTML) && !/<link[^>]+stylesheet/i.test(HTML), '외부 스크립트/스타일 의존 없음 (단일 파일)');
-['app', 'nav', 'overlayRoot', 'toasts', 'recovery', 'recoveryMsg', 'whoSwitch', 'coinVal', 'syncDot'].forEach(id => ok(HTML.includes('id="' + id + '"'), '#' + id + ' 존재'));
+ok(!/<script[^>]+src=/i.test(HTML), '외부 스크립트 의존 없음 (단일 파일)');
+{
+  const sheets = HTML.match(/<link[^>]+rel="stylesheet"[^>]*>/gi) || [];
+  ok(sheets.length === 2 && sheets.every(l => /href="https:\/\/(cdn\.jsdelivr\.net\/gh\/orioncactus\/pretendard@|fonts\.googleapis\.com\/css2\?family=Noto\+Serif\+KR)/.test(l)), '외부 스타일은 웹폰트 2개(Pretendard·Noto Serif KR)만');
+  const csp = (HTML.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+  ok(/style-src 'unsafe-inline' https:\/\/cdn\.jsdelivr\.net https:\/\/fonts\.googleapis\.com;/.test(csp) && /font-src https:\/\/cdn\.jsdelivr\.net https:\/\/fonts\.gstatic\.com;/.test(csp), 'CSP가 웹폰트 CDN만 허용');
+  ok(/script-src 'unsafe-inline';/.test(csp) && !/script-src[^;]*https:/.test(csp), 'CSP 스크립트는 외부 허용 안 함');
+  const ui = (HTML.match(/--ui-font:([^;]+);/) || [])[1] || '';
+  ok(/^"Pretendard Variable","Pretendard"/.test(ui) && /"Noto Sans KR"/.test(ui) && /"Apple SD Gothic Neo"/.test(ui) && /"Malgun Gothic"/.test(ui) && /sans-serif$/.test(ui), '본문 글꼴: Pretendard → 시스템 한글 글꼴 대체');
+  ok(/--hanja-font:"Noto Serif KR"[^;]*serif;/.test(HTML), '한자 글꼴: Noto Serif KR 우선');
+  ok(/body\{font-family:var\(--ui-font\)[^}]*line-height:1\.[6-9][^}]*letter-spacing:\.0\d+em[^}]*word-break:keep-all/.test(HTML), '본문 줄 간격·자간·단어 단위 줄바꿈');
+  ok(/html\{font-size:10[6-9]/.test(HTML) && /html\{font-size:11\d/.test(HTML), '기본 글자 크기 확대 (17px / 태블릿 18px)');
+  ok(!/font-family:system-ui,sans-serif\}/.test(HTML), '작은 글씨도 본문 글꼴 사용');
+}
+ok(/id="setBtn"[^>]*data-act="nav"[^>]*data-arg="settings"[^>]*>[^<]*<span class="long">설정·동기화<\/span>/.test(HTML), '헤더에 "설정·동기화" 버튼');
+['app', 'nav', 'overlayRoot', 'toasts', 'recovery', 'recoveryMsg', 'whoSwitch', 'coinVal', 'syncDot', 'setBtn'].forEach(id => ok(HTML.includes('id="' + id + '"'), '#' + id + ' 존재'));
 ['subject-hanja', 'hw-core', 'hw-ui'].forEach(id => {
   try { new vm.Script(script(id)); ok(true, id + ' 스크립트 문법'); } catch (e) { ok(false, id + ' 스크립트 문법: ' + e.message); }
 });
@@ -821,8 +835,11 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
   }).then(() => {
     ok(els.pageNo && els.pageNo.textContent === '2 / 5' && els.binderPage.innerHTML.includes('2쪽'), '페이지 넘기기 (2/5쪽)');
     click('binder-owner', 'season'); ok(app().includes('시즌'), '도감: 시즌 카드 탭');
+    click('nav', 'home');
+    ok(app().includes('설정·동기화 열기') && app().includes('동기화가 꺼져 있어요'), '홈: 동기화 꺼짐 안내 + 설정 바로가기');
     click('nav', 'settings');
     ok(app().includes('Gist') && app().includes('토큰'), '설정: Gist 동기화');
+    ok(app().indexOf('GitHub 토큰 · 동기화 설정') >= 0 && app().indexOf('id="sync"') < app().indexOf('👤 프로필') && app().indexOf('id="ghToken"') < app().indexOf('캐릭터 의상'), '설정: 토큰 입력이 맨 위');
     ok(app().includes('캐릭터 의상') && app().includes('내 그림 카드') && app().includes('artFile'), '설정: 의상 + 내 그림 카드');
     click('profile', 'hagun');
     ok(app().includes('하건'), '프로필 전환');
@@ -885,6 +902,11 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     click('profile', 'parent');
     ok(app().includes('부모 보기') && app().includes('하준') && app().includes('하건') && app().includes('읽기 전용'), '부모 보기: 두 아이 한 화면');
     ok(app().includes('자주 틀린 한자') && /틀림 \d/.test(app()), '부모 보기에서만 약한 한자');
+    ok(app().includes('설정·동기화 (GitHub 토큰)'), '부모 보기: 설정·동기화 버튼');
+    click('nav', 'settings');
+    ok(app().includes('id="ghToken"') && app().includes('GitHub 토큰 · 동기화 설정') && app().includes('부모 보기로 돌아가기') && !app().includes('캐릭터 의상'), '부모 보기에서도 동기화 설정 열림');
+    click('nav', 'home');
+    ok(app().includes('자주 틀린 한자'), '부모 설정 → 부모 보기로 돌아가기');
     const coins0 = saved().profiles.hajun.coins;
     click('cheer-to', 'hajun'); click('cheer-preset', '오늘도 멋지게 공부했구나! 👏'); click('cheer-coins', '10'); click('cheer-send');
     const hj = saved().profiles.hajun;

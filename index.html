@@ -3,28 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://api.github.com https://gist.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src data: blob:; connect-src https://api.github.com https://gist.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#fff6e5">
 <meta name="description" content="하준이와 하건이의 한자 모험 - 한국어문회 8급 한자 학습과 카드 수집">
 <title>한자 월드 - 하준 &amp; 하건의 한자 모험</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f59e0b'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white' font-family='serif'%3E%E6%BC%A2%3C/text%3E%3C/svg%3E">
+<!-- 웹폰트: 본문 Pretendard, 한자 Noto Serif KR. 오프라인이면 아래 --ui-font / --hanja-font의 시스템 글꼴로 자동 대체 -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&amp;display=swap">
 <style>
 :root{
   --bg:#fff6e5; --paper:#fffdf8; --ink:#2b2d42; --muted:#6b7280; --line:#eadfcb;
   --hajun:#3b6fd8; --hajun-soft:#dbe6ff; --hagun:#f08a24; --hagun-soft:#ffe6cc; --duo:#16a34a; --duo-soft:#d9f7e3;
   --accent:#f59e0b; --good:#16a34a; --bad:#dc2626;
   --r-common:#90a4ae; --r-rare:#2563eb; --r-epic:#9333ea; --r-legend:#f59e0b;
-  --hanja-font:"Noto Serif KR","Noto Serif CJK KR","Nanum Myeongjo","AppleMyungjo","Batang","BatangChe",serif;
+  --ui-font:"Pretendard Variable","Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans CJK KR",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --hanja-font:"Noto Serif KR","Noto Serif CJK KR","Source Han Serif K","AppleMyungjo","Nanum Myeongjo","Batang",serif;
   --shadow:0 4px 14px rgba(60,40,10,.10);
   --safe-b:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent;min-height:100vh;line-height:1.5}
-button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border:0;background:none}
+/* 아이용 가독성: 기본 17px(태블릿 18px), 넉넉한 줄 간격·자간, 단어 단위 줄바꿈 */
+html{font-size:106.25%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (min-width:720px){html{font-size:112.5%}}
+body{font-family:var(--ui-font);background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent;min-height:100vh;line-height:1.7;letter-spacing:.015em;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{line-height:1.4;letter-spacing:.01em}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border:0;background:none;letter-spacing:inherit}
 button:disabled{cursor:not-allowed;opacity:.5}
-input{font:inherit}
-.hanja{font-family:var(--hanja-font)}
+input,select{font:inherit;letter-spacing:inherit}
+.hanja{font-family:var(--hanja-font);font-weight:500;letter-spacing:0}
 [hidden]{display:none!important}
 
 /* ---------- 헤더 ---------- */
@@ -44,6 +55,14 @@ input{font:inherit}
 .sync-dot{width:10px;height:10px;border-radius:50%;background:#d1d5db;flex:none}
 .sync-dot.ok{background:#22c55e}.sync-dot.busy{background:#f59e0b;animation:pulse 1s infinite}.sync-dot.err{background:#ef4444}
 @keyframes pulse{50%{opacity:.3}}
+.set-btn{display:flex;align-items:center;gap:6px;background:#fff;border:2px solid var(--accent);color:#92400e;border-radius:999px;padding:5px 12px;font-weight:800;font-size:.9rem;white-space:nowrap;box-shadow:var(--shadow);min-height:40px}
+.set-btn.on{background:#fef3c7}
+.set-btn .short{display:none}
+@media (max-width:560px){.set-btn .long{display:none}.set-btn .short{display:inline}}
+.sync-cta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:2px dashed var(--accent);background:#fffbeb}
+.sync-cta p{margin:0;flex:1;min-width:180px}
+#sync{scroll-margin-top:80px;border:2px solid var(--accent)}
+#sync .field input{font-size:1rem;padding:12px 14px}
 
 /* ---------- 레이아웃 ---------- */
 main{max-width:1100px;margin:0 auto;padding:14px 14px calc(96px + var(--safe-b))}
@@ -115,7 +134,7 @@ nav.bottom button.on .ic{transform:translateY(-2px) scale(1.12)}
 .mission-step .tx b{display:block}
 .chip-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .hchip{min-width:54px;height:62px;border-radius:12px;background:#fff;border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--hanja-font);font-size:1.6rem;line-height:1;position:relative}
-.hchip small{font-family:inherit;font-size:.62rem;color:var(--muted);margin-top:4px;font-family:system-ui,sans-serif}
+.hchip small{font-family:var(--ui-font);font-size:.66rem;color:var(--muted);margin-top:4px;letter-spacing:0}
 .hchip.ok{border-color:#22c55e;background:#f0fdf4}
 .hchip.ok::after{content:"✓";position:absolute;top:-6px;right:-6px;background:#22c55e;color:#fff;border-radius:50%;width:18px;height:18px;font-size:.7rem;display:grid;place-items:center;font-family:system-ui}
 .hchip.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
@@ -298,6 +317,7 @@ footer.credit{text-align:center;color:var(--muted);font-size:.8rem;margin-top:10
 .pick-wrap button.hagun:hover,.pick-wrap button.hagun:focus{border-color:var(--hagun)}
 @media (max-width:420px){
   .logo .txt{display:none}
+  .top-in{flex-wrap:wrap;row-gap:6px}
   .vs-col .av{width:64px;height:64px}
   .quiz-q .prompt{font-size:3.6rem}
   .opt{font-size:1.05rem}
@@ -382,7 +402,7 @@ table.tbl td,table.tbl th{padding:6px 4px;border-bottom:1px solid var(--line);te
   <div class="top-in">
     <div class="logo"><span class="mark">漢</span><span class="txt">한자 월드<small>글코 제작</small></span></div>
     <div class="spacer"></div>
-    <span class="sync-dot" id="syncDot" title="동기화 꺼짐"></span>
+    <button class="set-btn" id="setBtn" data-act="nav" data-arg="settings" aria-label="설정 및 동기화 열기">⚙️ <span class="long">설정·동기화</span><span class="short">설정</span><span class="sync-dot" id="syncDot" title="동기화 꺼짐"></span></button>
     <div class="coin-pill" id="coinPill"><span class="coin"></span><span id="coinVal">0</span></div>
     <div class="who" id="whoSwitch"></div>
   </div>
@@ -2077,6 +2097,7 @@ function renderHeader() {
   $('#coinPill').hidden = isParent();
   var nav = $('nav.bottom'); if (nav) nav.hidden = isParent();
   Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.classList.toggle('on', b.dataset.arg === route); });
+  var setBtn = $('#setBtn'); if (setBtn) setBtn.classList.toggle('on', route === 'settings');
   var cfg = syncCfg(), dot = $('#syncDot');
   dot.className = 'sync-dot' + (syncBusy ? ' busy' : cfg.lastError ? ' err' : cfg.gistId && cfg.token ? ' ok' : '');
   dot.title = cfg.gistId && cfg.token ? (cfg.lastError ? '동기화 오류: ' + cfg.lastError : '형제 데이터 동기화 켜짐') : '동기화 꺼짐 (이 기기에만 저장)';
@@ -2126,7 +2147,10 @@ function viewHome() {
     '<div class="row" style="margin-top:6px"><button class="btn small" data-act="go-learn" data-arg="session">⏱️ 5분 학습 (복습 ' + HW.srsDue(me.p, HW.dayKey(n)).length + ')</button>' +
     (di.ready ? '<button class="btn small" data-act="go-arena" data-arg="duel">⚔️ 오늘의 대결 ' + (myDuel ? '완료 ✓' : '3분') + '</button>' : '') + '</div></div>' +
     '<button class="btn primary" data-act="nav" data-arg="learn">' + (me.ms.complete ? '복습하기' : '미션 하러 가기') + '</button></div>' : '';
-  return ev + inbox + hello +
+  var sc = syncCfg();
+  var syncCta = sc.token && sc.gistId ? '' : '<section class="panel sync-cta"><span style="font-size:2rem">☁️</span><p><b>형제 기록 동기화가 꺼져 있어요</b><br><span class="muted" style="font-size:.88rem">부모님과 함께 GitHub 토큰을 넣으면 두 패드의 기록이 합쳐져요.</span></p>' +
+    '<button class="btn primary" data-act="nav" data-arg="settings">⚙️ 설정·동기화 열기</button></section>';
+  return ev + inbox + hello + syncCta +
     '<div class="grid2"><section class="panel"><h2>⚔️ 형제 대결 보드 <span class="sub">XP가 높은 쪽이 왕관!</span></h2>' +
     '<div class="vs-grid">' + col('hajun') + '<div class="vs-mid">VS</div>' + col('hagun') + '</div></section>' +
     '<section class="panel"><h2>🤝 협동 보스전 <span class="sub">둘이 힘을 합쳐요</span></h2>' +
@@ -2847,7 +2871,7 @@ function viewParent() {
       return all.length ? all.slice(0, 6).map(function (x) { return '<div class="cheer-msg"><b>' + esc(x.m.from) + ' → ' + HW.PROFILE_META[x.pid].name + '</b>: ' + esc(x.m.msg || '') + (x.m.coins ? ' <span class="coinbadge">+' + x.m.coins + '</span>' : '') + (x.m.read ? ' <span class="muted" style="font-size:.75rem">읽음</span>' : '') + '</div>'; }).join('') : '<p class="muted">아직 없어요.</p>';
     })() + '</section>';
   return '<section class="panel"><h2>👪 부모 보기 <span class="sub">읽기 전용 · ' + esc(prefs.parentName) + '</span></h2><p class="muted" style="margin:0">하준이와 하건이의 공부 내용을 한 화면에서 봐요. 형제 비교는 아이 패드에도 보이지만, <b>자주 틀린 한자</b>는 여기에서만 보여요.</p>' +
-    '<div class="row" style="margin-top:8px"><button class="btn small" data-act="parent-name" data-arg="엄마">엄마</button><button class="btn small" data-act="parent-name" data-arg="아빠">아빠</button><button class="btn small" data-act="sync-now">☁️ 지금 동기화</button></div></section>' +
+    '<div class="row" style="margin-top:8px"><button class="btn small" data-act="parent-name" data-arg="엄마">엄마</button><button class="btn small" data-act="parent-name" data-arg="아빠">아빠</button><button class="btn small" data-act="sync-now">☁️ 지금 동기화</button><button class="btn small primary" data-act="nav" data-arg="settings">⚙️ 설정·동기화 (GitHub 토큰)</button></div></section>' +
     '<div class="parent-grid">' + cols + '</div>' + cheer + '<footer class="credit">한자 월드 · 글코 제작</footer>';
 }
 
@@ -3042,7 +3066,7 @@ function afterSync(changed) {
   else renderHeader();
 }
 function viewSettings() {
-  var c = syncCfg(), p = P(), lv = HW.levelInfo(p.xp);
+  var p = P(), lv = HW.levelInfo(p.xp);
   var day = HW.dayKey(now());
   var costumes = '<section class="panel"><h2>👕 캐릭터 의상 <span class="sub">레벨이 오르거나 시즌이 오면 새 옷이 열려요</span></h2><div class="costumes">' + HW.COSTUMES.map(function (co) {
     var ok = HW.costumeOK(p, co.id, day), seasonOff = co.season && !HW.activeSeasons(day).some(function (s) { return s.id === co.season; });
@@ -3057,19 +3081,30 @@ function viewSettings() {
     }).join('') + '</select></div>' +
     '<div class="row"><label class="btn primary" style="cursor:pointer">그림 고르기<input type="file" id="artFile" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn" data-act="art-clear">원래 그림으로</button></div>' +
     '<p class="muted" style="font-size:.8rem">내가 바꾼 카드: ' + (Object.keys(p.art).map(function (id) { return esc(HW.ALL_CARD_MAP[id].name); }).join(', ') || '없음') + '</p></section>';
-  return '<section class="panel"><h2>👤 프로필</h2><div class="row"><div style="width:64px">' + avatar(current) + '</div><div style="flex:1"><b>' + HW.PROFILE_META[current].name + '</b> (' + HW.PROFILE_META[current].role + ') · Lv.' + lv.level + ' · XP ' + p.xp + '<br><span class="muted" style="font-size:.85rem">코인 ' + p.coins + ' · 최고 연속 ' + p.bestStreak + '일 · 퀴즈 ' + p.stats.quizCorrect + '/' + p.stats.quizTotal + ' 정답 · 쓰기 ' + p.stats.writes + '번 · 카드팩 ' + p.stats.packs + '개</span></div></div>' +
+  return syncPanel() + '<section class="panel"><h2>👤 프로필</h2><div class="row"><div style="width:64px">' + avatar(current) + '</div><div style="flex:1"><b>' + HW.PROFILE_META[current].name + '</b> (' + HW.PROFILE_META[current].role + ') · Lv.' + lv.level + ' · XP ' + p.xp + '<br><span class="muted" style="font-size:.85rem">코인 ' + p.coins + ' · 최고 연속 ' + p.bestStreak + '일 · 퀴즈 ' + p.stats.quizCorrect + '/' + p.stats.quizTotal + ' 정답 · 쓰기 ' + p.stats.writes + '번 · 카드팩 ' + p.stats.packs + '개</span></div></div>' +
     '<div class="row" style="margin-top:10px">' + HW.PROFILE_IDS.map(function (pid) { return '<button class="btn small' + (pid === current ? ' blue' : '') + '" data-act="profile" data-arg="' + pid + '">' + HW.PROFILE_META[pid].name + '(으)로 바꾸기</button>'; }).join('') +
     '<button class="btn small green" data-act="profile" data-arg="parent">👪 부모 보기</button></div></section>' + costumes + art +
-    '<section class="panel"><h2>☁️ 형제 데이터 동기화 <span class="sub">GitHub 비공개 Gist</span></h2>' +
+    backupPanel() +
+    '<section class="panel"><h2>🔊 소리</h2><div class="toggle"><span>효과음</span><button class="btn small" data-act="sound-toggle">' + (prefs.sound ? '켜짐' : '꺼짐') + '</button></div></section>' +
+    '<footer class="credit">한자 월드 v2 · 글코 제작 · 한국어문회 8급~7급 ' + HW.HANJA.length + '자<br>캐릭터와 카드 그림은 모두 이 사이트를 위해 새로 그린 SVG예요.</footer>';
+}
+/* GitHub 토큰 · 동기화 패널 — 설정 화면 맨 위 (아이/부모 화면 공용) */
+function syncPanel() {
+  var c = syncCfg();
+  return '<section class="panel" id="sync"><h2>🔑 GitHub 토큰 · 동기화 설정</h2>' +
     '<p class="muted" style="font-size:.88rem;margin-top:0">기본은 이 기기에만 저장돼요. 두 기기에서 같은 Gist를 쓰면 하준·하건의 기록이 하나로 합쳐져요. 프로필마다 <b>가장 최근에 바뀐 기록</b>이 남아요.</p>' +
     '<div class="field"><label for="ghToken">GitHub 토큰 (gist 권한)</label><input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_... 또는 github_pat_..." value="' + esc(c.token || '') + '"></div>' +
     '<div class="field"><label for="ghGist">Gist ID <span class="muted">(비워 두면 새로 만들어요)</span></label><input id="ghGist" type="text" autocomplete="off" spellcheck="false" placeholder="예: 3f2a9c..." value="' + esc(c.gistId || '') + '"></div>' +
     '<div class="row"><button class="btn primary" data-act="sync-save">저장하고 동기화</button><button class="btn" data-act="sync-now"' + (c.token ? '' : ' disabled') + '>지금 동기화</button><button class="btn" data-act="sync-off"' + (c.token || c.gistId ? '' : ' disabled') + '>연결 해제</button></div>' +
     '<p style="font-size:.85rem">' + (syncBusy ? '⏳ 동기화 중…' : c.lastError ? '⚠️ ' + esc(c.lastError) : c.lastSync ? '✅ 마지막 동기화: ' + new Date(c.lastSync).toLocaleString('ko-KR') : '아직 동기화하지 않았어요') + '</p>' +
-    '<div class="help"><b>설정 방법 (부모님과 함께)</b><ol><li>GitHub → Settings → Developer settings → Personal access tokens에서 <b>gist</b> 권한만 있는 토큰을 만들어요.</li><li>첫 기기: 토큰만 넣고 "저장하고 동기화" → Gist ID가 자동으로 채워져요.</li><li>둘째 기기: 같은 토큰과 그 Gist ID를 넣어요.</li></ol>토큰은 이 기기의 브라우저에만 저장되고, 사이트 코드나 Gist 안에는 들어가지 않아요.</div></section>' +
-    '<section class="panel"><h2>💾 백업</h2><div class="row"><button class="btn" data-act="backup-export">백업 파일 내려받기</button><label class="btn" style="cursor:pointer">백업 합치기<input type="file" id="importFile" accept="application/json,.json" hidden></label></div><p class="muted" style="font-size:.82rem">백업을 합칠 때도 프로필마다 최근 기록이 남아요.</p></section>' +
-    '<section class="panel"><h2>🔊 소리</h2><div class="toggle"><span>효과음</span><button class="btn small" data-act="sound-toggle">' + (prefs.sound ? '켜짐' : '꺼짐') + '</button></div></section>' +
-    '<footer class="credit">한자 월드 v2 · 글코 제작 · 한국어문회 8급~7급 ' + HW.HANJA.length + '자<br>캐릭터와 카드 그림은 모두 이 사이트를 위해 새로 그린 SVG예요.</footer>';
+    '<div class="help"><b>설정 방법 (부모님과 함께)</b><ol><li>GitHub → Settings → Developer settings → Personal access tokens에서 <b>gist</b> 권한만 있는 토큰을 만들어요.</li><li>첫 기기: 토큰만 넣고 "저장하고 동기화" → Gist ID가 자동으로 채워져요.</li><li>둘째 기기: 같은 토큰과 그 Gist ID를 넣어요.</li></ol>토큰은 이 기기의 브라우저에만 저장되고, 사이트 코드나 Gist 안에는 들어가지 않아요.</div></section>';
+}
+function backupPanel() {
+  return '<section class="panel"><h2>💾 백업</h2><div class="row"><button class="btn" data-act="backup-export">백업 파일 내려받기</button><label class="btn" style="cursor:pointer">백업 합치기<input type="file" id="importFile" accept="application/json,.json" hidden></label></div><p class="muted" style="font-size:.82rem">백업을 합칠 때도 프로필마다 최근 기록이 남아요.</p></section>';
+}
+/* 부모 보기에서 여는 설정: 동기화 + 백업만 */
+function viewParentSettings() {
+  return '<div class="row" style="margin-bottom:12px"><button class="btn" data-act="nav" data-arg="home">← 부모 보기로 돌아가기</button></div>' + syncPanel() + backupPanel();
 }
 
 /* ---------- 프로필 선택 ---------- */
@@ -3086,7 +3121,7 @@ function pickProfile() {
 function render() {
   try {
     if (!current) { renderHeader(); app.innerHTML = ''; pickProfile(); return; }
-    if (isParent()) { renderHeader(); pad = null; app.innerHTML = viewParent(); return; }
+    if (isParent()) { renderHeader(); pad = null; app.innerHTML = route === 'settings' ? viewParentSettings() : viewParent(); return; }
     HW.rollDaily(P(), now());
     renderHeader();
     var v = ui.run ? viewRun() : ui.game ? viewGame() :

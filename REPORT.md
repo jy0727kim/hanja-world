@@ -361,6 +361,79 @@ ffmpeg -i design/media-generation-0-a7ed457f-fefe-4edd-8453-62982ad1c49d.webp -v
   - 제외 범위를 지키는 검사 2개를 더했습니다. 제외 대상은 정확히 3개입니다. 각 값은 순수 WebP base64(`[A-Za-z0-9+/]`와 끝 `=` 최대 2개)이고 1,000자보다 깁니다. 각 값은 `index.html`에 한 번씩만 나옵니다. 그래서 `DESIGN_ART`에 금지어가 든 일반 글자를 넣어도 제외되지 않습니다.
 - **테스트 실행**: 이번 세션에서도 `node smoke.test.js`가 "This command requires approval"로 막혀 **실행하지 못했습니다.** 기대 결과는 실패 2건이 통과하고 새 검사 2개가 더해져 **0 실패**인 것입니다. 로컬에서 확인해 주세요.
 
+## 0-6. 추가: 우주 기사단 12장 전부 Jenny 디자인 그림 (2026-12-27)
+
+지금까지 디자인 그림은 3장(별빛 대전투·은하 수호 망토·버섯 행성 탐험)뿐이었습니다. 이번에 `design/`의 새 그림 9장을 더해 **우주 기사단 카드 12장 모두** 디자인 그림을 씁니다.
+
+| 카드 | 주인 | 등급 | `DESIGN_ART` 키 | 원본 (`design/`) | fy |
+|---|---|---|---|---|---|
+| 빛검 수련생 | 하준 | 일반 | `hajun_training` | `space-hajun-training.webp` | 0.36 |
+| 별빛 정찰선 | 하준 | 희귀 | `hajun_ship` | `space-hajun-ship.webp` | 0.5 |
+| 고리 행성 착륙 | 하준 | 희귀 | `hajun_planet` | `space-hajun-planet.webp` | 0.45 |
+| 은하 수호 망토 | 하준 | 에픽 | `hajun` (기존) | `media-generation-0-a1754544…` | 0.45 |
+| 꼬마 로봇 삐뽀 | 하건 | 일반 | `hagun_robot` | `space-hagun-robot.webp` | 0.5 |
+| 빛검 첫 수업 | 하건 | 일반 | `hagun_lesson` | `space-hagun-lesson.webp` | 0.38 |
+| 우주 기사 망토 | 하건 | 희귀 | `hagun_cape` | `space-hagun-cape.webp` | 0.33 |
+| 버섯 행성 탐험 | 하건 | 에픽 | `hagun` (기존) | `media-generation-0-a7ed457f…` | 0.5 |
+| 형제 우주선 출동 | 듀오 | 희귀 | `duo_ship` | `space-duo-ship.webp` | 0.58 |
+| 로봇 친구 구출 작전 | 듀오 | 희귀 | `duo_rescue` | `space-duo-rescue.webp` | 0.5 |
+| 쌍빛검 합체 | 듀오 | 에픽 | `duo_sabers` | `space-duo-sabers.webp` | 0.5 |
+| 별빛 대전투 | 듀오 | 레전드 | `duo` (기존, 홈 대표 그림도) | `media-generation-0-9b12a243…` | 0.45 |
+
+- **그림 확인**: 새 9장을 직접 열어 보고 이름과 장면이 맞는지 확인했습니다 (빛검 수련 · 조종석 · 고리 행성 · 손 흔드는 로봇 · 수련장 · 별 망토 · 형제 조종석 · 수정 동굴 구출 · 빛검 교차). `fy`(카드 틀 160×120에 담을 세로 중심)는 얼굴이 틀 안에 들어오게 그림마다 정했습니다.
+- **`index.html`**:
+  - `DESIGN_ART`: 9개 키 추가 (위 표). 지금은 `src: 'assets/space-….webp'` 자리표시이고, 아래 도구를 돌리면 base64로 바뀝니다.
+  - `DESIGN_CARD_ART`: 12장 이름 → 그림 키로 확장. 기존 연결(`SPACE_CARDS.forEach … c.art = …`), `designArtImage`, `cardArt`는 그대로입니다.
+  - **아이 그림 우선**: 그대로입니다. `cardArt`는 아이가 그린 그림(`p.art[카드id]`)이 있으면 먼저 그것을 쓰고 디자인 그림을 넣지 않습니다.
+  - **SVG 대체**: 그대로입니다. SVG 장면을 먼저 그리고 그 위에 `<image class="design-art">`를 겹칩니다.
+- **도구**:
+  - `tools/optimize_art.py`: 12장 표(키 → 원본)로 바꿨습니다. 가로 최대 **640px**(기존 800px), WebP 품질 82에서 시작해 한 장이 **72KB**를 넘으면 3씩 낮춥니다 (최저 55, method 6). 12 × 72KB = 864KB → base64로 약 1.15MB. 결과 파일 이름은 `assets/space-<키, _ → ->.webp` (예: `space-hajun-training.webp`). 기존 3장도 같은 기준으로 다시 만듭니다.
+  - `tools/embed_art.js` / `tools/embed_art.py`: 12개 키 처리. 이제 `src`와 함께 **`w`/`h`도 WebP 머리에서 읽어 고쳐 씁니다** (`fy`는 그대로). 그래서 크기를 바꿔 다시 최적화해도 손으로 고칠 곳이 없습니다. 끝에 그림 합계(base64)와 `index.html` 크기를 출력하고, 목표(그림 1.2MB · HTML 2MB)를 넘으면 경고와 함께 종료 코드 1을 냅니다.
+- **테스트** (`smoke.test.js`):
+  - 1장: 내장 base64 그림 **딱 12개**, 모두 `DESIGN_ART` 12자리에만 있고 서로 다름. `DESIGN_ART` 키 = 12개 목록.
+  - 4장: 금지어 검사 제외 대상 data URI **정확히 12개**, 제외되는 자리도 12개뿐. 우주 기사단 12장 모두 디자인 그림 1개씩.
+  - 31장: 12장 이름 → 그림 키 표 일치, 그림 주인 = 카드 주인, 12장 서로 다른 그림, 디자인 그림 카드는 우주 기사단 12장뿐(기본·계절 카드는 SVG). 12장 모두 SVG 위에 겹치고 틀을 빈틈없이 덮음. 아이 그림 우선을 3장(레전드·일반·희귀)에서 확인. 그림마다 온전한 WebP, 크기 = `w/h`, 세로 그림, 가로 320~800px, `assets/` 파일과 같은 바이트. **base64 합계 1.2MB 미만, `index.html` 2MB 미만** (기존 900KB / 1.5MB 기준을 12장에 맞춰 바꿈).
+- **⚠️ 아직 안 된 것 — 실행이 필요합니다**: 이번 세션에서는 `python3`·`node`·`ffmpeg` 실행이 모두 "This command requires approval"로 막혀 **최적화·내장·테스트를 하나도 실행하지 못했습니다.** 그래서 지금 `index.html`의 새 9개 `src`는 `assets/` 경로이고 (CSP가 `'self'`를 막으므로 그 9장은 SVG 그림이 보임), 기존 3개는 800px 내장본 그대로입니다. 이 상태로 테스트하면 1장·4장·31장의 12장 관련 검사가 실패합니다. 아래 순서로 실행해 주세요.
+  ```sh
+  python3 -I tools/optimize_art.py   # Pillow 필요. 12장 → assets/ (합계 출력)
+  node tools/embed_art.js            # 12장 내장 + w/h 갱신 (크기 경고 확인)
+  node smoke.test.js                 # 테스트
+  ```
+  예상: `index.html` 약 1.5MB (코드 약 0.37MB + 그림 base64 약 1.15MB). 도감에서 우주 기사단을 열면 카드마다 그림 data URI가 SVG 안에 들어가므로 기존(3장)보다 화면 문자열이 커집니다. 휴대폰에서 도감 열기가 느리면 알려 주세요.
+- **푸시하지 않았습니다.**
+- *(후속)* 이후 로컬에서 최적화·내장을 실행했고, 테스트 **1673개 통과**를 확인했습니다 (사용자 보고 기준).
+
+## 0-7. 추가: 형제 얼굴 그림 아바타 (2026-12-27)
+
+`design/avatar-hajun.webp`(320×320, 24KB)와 `design/avatar-hagun.webp`(360×360, 38KB)는 Jenny 그림에서 얼굴만 잘라 낸 것입니다. 이 두 장을 **동그란 얼굴 아바타**로 써서, 얼굴이 나오는 곳의 SVG 얼굴 아이콘을 바꿉니다.
+
+- **바뀌는 곳** (`avatar(pid)`를 쓰는 모든 곳): 위쪽 프로필 바꾸기 버튼 · 첫 화면 "누가 공부할까요?" · 홈 인사 큰 아바타 · **형제 대결 보드** · 진화 카드 작은 아바타 · 협동 퀴즈 "○○ 차례!" · 대결 결과 카드 · **모험 지도 '나'** · 주간 시상식 단상 · **부모 보기**의 아이별 칸 · 설정 프로필 칸.
+- **그대로인 곳**: 부모 아바타(`parentAvatarSVG`, 얼굴 그림 없음). 설정의 **의상 고르기·진화 단계 미리보기**는 옷·빛검을 보여 주는 화면이라 일부러 SVG 그림 그대로 둡니다.
+- **구현** (`index.html`):
+  - `AVATAR_ART = { 'hajun': {src, w, h, crop}, 'hagun': {…} }` 추가 (`DESIGN_ART` 바로 뒤). 키를 따옴표로 쓴 것은 `DESIGN_ART`의 `hajun:`/`hagun:` 줄과 embed 도구 정규식이 겹치지 않게 하려는 것입니다.
+  - `crop = [왼, 위, 크기]`: 그림 가로 대비 비율로 나타낸 정사각형입니다. 얼굴이 동그라미 가운데 오도록 그림을 직접 보고 정했습니다. 하준은 얼굴이 가운데라 `[0.05, 0.075, 0.9]`(살짝 확대), 하건은 얼굴이 왼쪽 위라 `[0, 0, 0.73]`입니다. 비율이므로 원본(320/360px)이든 192px 최적화본이든 같은 자리가 잘립니다.
+  - `avatarArtImage(who)`: 100×100 틀에 crop 정사각형이 꽉 차는 `<image class="avatar-art">`를 만듭니다. `src`가 `data:image/webp;base64,`가 아니면 빈 문자열을 돌려줍니다. 그래서 내장 전에는 SVG 얼굴만 보입니다.
+  - `avatarSVG(who, costume, evo, photo)`: 넷째 인자 `photo`가 참이면 SVG 얼굴 **위에** 같은 동그라미 clip 안으로 얼굴 그림을 겹칩니다. 그림을 못 읽으면 아래의 SVG 얼굴이 그대로 보입니다 (카드 그림과 같은 자동 대체). 진화 빛 테두리(하늘빛 이상)는 얼굴 그림 위에 그립니다. `photo`가 없으면 예전과 똑같은 결과입니다.
+  - `avatar(pid)` (UI)가 `photo = true`로 부릅니다. 결과가 그대로 `<svg>`이므로 CSS(`.av`, `.big-av`, `.map-me svg`, `.coop-head .turn svg` 등)는 고치지 않았습니다.
+  - 의상: 얼굴 그림 아바타에서는 모자·망토 같은 의상이 보이지 않습니다 (얼굴 그림이 덮음). 의상은 의상 고르기 화면에서 보입니다. 의상을 얼굴 아바타에도 보이게 하려면 알려 주세요.
+- **도구**:
+  - `tools/optimize_art.py`: 아바타 2장 처리 추가. 원본을 정사각형으로 **192×192**로 줄이고, 품질 82에서 시작해 한 장 **14KB** 이하가 되도록 낮춥니다. 결과는 `assets/avatar-hajun.webp` / `assets/avatar-hagun.webp`입니다. 기본 실행은 카드 12장 + 아바타 2장이고, `--avatars`를 주면 아바타 2장만 다시 만듭니다 (카드 12장은 다시 만들지 않으므로 이미 내장한 카드 그림이 바뀌지 않음).
+  - `tools/embed_art.js` / `.py`: `AVATAR_ART` 2자리에 `src`와 `w/h`를 넣습니다 (`crop`은 그대로). `assets/avatar-*.webp`가 없으면 `design/` 원본을 넣고 경고를 냅니다. 한 장이 64KB를 넘으면 멈춥니다. 그림 합계(1.2MB) 검사에 아바타도 포함합니다.
+- **테스트** (`smoke.test.js`):
+  - 1장: 내장 base64 그림 **14개** (카드 12 + 아바타 2), 모두 `DESIGN_ART` 12자리 + `AVATAR_ART` 2자리에만 있고 서로 다름. `AVATAR_ART` 키 = 하준·하건.
+  - 4장: 금지어 검사 제외 대상에 아바타 2개 추가 (자리 14개뿐). 아바타 data URI도 순수 WebP base64이고 한 번씩만 있음.
+  - 31장: 아바타마다 온전한 WebP · 정사각형 · 크기 = `w/h` · **128~192px, 16KB 이하** · `assets/` 파일과 같은 바이트. crop 비율이 그림 안쪽. 얼굴 그림이 SVG 얼굴 위(같은 clip 안)에 있고 100×100 틀을 빈틈없이 덮음. 진화 빛 테두리는 그림 위. `photo` 없이 부르면 `<image>` 없음. 부모 아바타는 SVG. 아바타 2장 base64 합계 48KB 미만. 그림 합계(카드+아바타) 1.2MB 미만.
+  - 화면 스모크: 첫 화면 프로필 선택 · 형제 대결 보드 · 위쪽 프로필 버튼 (부모 버튼은 SVG) · 홈 인사 큰 아바타 · 모험 지도 '나' · 시상식 단상 · 부모 보기에 두 형제 얼굴 그림.
+- **⚠️ 아직 안 된 것 — 실행이 필요합니다**: 이번 세션에서도 `python3`·`node`·`ffmpeg`(그리고 `ls` 같은 조회 명령 일부)가 모두 "This command requires approval"로 막혀 **최적화·내장·테스트를 실행하지 못했습니다.** 지금 `index.html`의 `AVATAR_ART.src`는 `assets/avatar-*.webp` 자리표시라 화면에는 **SVG 얼굴이 그대로** 보입니다 (깨지지 않음). 이 상태로 테스트하면 1장 "그림 파일 참조 없음"·"14개"와 아바타 관련 검사들이 실패합니다. 아래 순서로 실행해 주세요.
+  ```sh
+  python3 -I tools/optimize_art.py --avatars   # Pillow 필요. 아바타 2장 → assets/avatar-*.webp (192px, 각 ≤14KB)
+  node tools/embed_art.js                      # 카드 12장 + 아바타 2장 내장 (카드는 같은 파일이라 바뀌지 않음)
+  node smoke.test.js                           # 테스트
+  ```
+  예상: 아바타 2장 합계 base64 약 20~30KB, `index.html` +약 25KB. `--avatars` 없이 `optimize_art.py`를 돌리면 카드 12장도 다시 인코딩되니 주의하세요 (Pillow 버전이 같으면 같은 결과).
+  만약 최적화 없이 `node tools/embed_art.js`만 실행하면 `design/` 원본(320/360px, 합계 base64 약 83KB)이 들어갑니다. 화면은 정상이지만 31장의 "192px 이하 · 16KB 이하" 검사가 일부러 실패해 최적화가 빠졌음을 알려 줍니다.
+- **푸시하지 않았습니다.**
+
 ## 1. 이번에 바꾼 것 (전 → 후)
 
 | | 1차 | 2차 |

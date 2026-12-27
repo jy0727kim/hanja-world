@@ -22,10 +22,15 @@ function script(id) {
 function loadCore() { const ctx = vm.createContext({}); vm.runInContext(script('subject-hanja'), ctx); vm.runInContext(script('hw-core'), ctx); return ctx.HW; }
 const HW = loadCore();
 const D = (s) => new Date(s + 'T10:00:00');
-/* 내장 디자인 그림(DESIGN_ART) 12개의 base64 data URI 는 글자 검사(NaN·금지어 등)에서 우연히 걸릴 수 있으므로
-   그 12개 문자열과 정확히 같은 부분만 자리표시로 바꿔서 검사한다. 그 밖의 data URI·본문은 그대로 검사된다. */
-const ART_KEYS = ['duo', 'hajun', 'hagun', 'hajun_training', 'hajun_ship', 'hajun_planet',
-  'hagun_robot', 'hagun_lesson', 'hagun_cape', 'duo_ship', 'duo_rescue', 'duo_sabers'];
+/* 내장 디자인 그림(DESIGN_ART) 20개(우주 기사단 16 + 테마 대표 4)의 base64 data URI 는 글자 검사(NaN·금지어 등)에서 우연히 걸릴 수 있으므로
+   그 20개 문자열과 정확히 같은 부분만 자리표시로 바꿔서 검사한다. 그 밖의 data URI·본문은 그대로 검사된다. */
+const SPACE_ART_KEYS = ['duo', 'hajun', 'hagun', 'hajun_training', 'hajun_ship', 'hajun_planet',
+  'hagun_robot', 'hagun_lesson', 'hagun_cape', 'duo_ship', 'duo_rescue', 'duo_sabers',
+  'hajun_mecha', 'hagun_mecha', 'duo_mecha', 'duo_cruiser'];
+const THEME_ART_KEYS = ['theme_travel', 'theme_season', 'theme_job', 'theme_art'];
+const ART_KEYS = SPACE_ART_KEYS.concat(THEME_ART_KEYS);
+/* assets/ 최적화본 파일 이름 (tools/optimize_art.py out_name 과 같은 규칙) */
+const artFile = (k) => (k.startsWith('theme_') ? '' : 'space-') + k.replace(/_/g, '-') + '.webp';
 const ART_SRCS = Object.keys(HW.DESIGN_ART).map(k => HW.DESIGN_ART[k].src);
 const ART_SRC_OK = /^data:image\/webp;base64,[A-Za-z0-9+\/]+={0,2}$/;
 /* 얼굴 아바타 2장(AVATAR_ART)도 같은 이유로 자리표시 대상 */
@@ -43,20 +48,20 @@ ok(/@media \(min-width:/.test(HTML) && /@media \(max-width:/.test(HTML), '반응
 ok(HTML.includes('글코 제작'), '"글코 제작" 표기');
 ok(!/ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(HTML), '코드에 GitHub 토큰 없음');
 {
-  /* 그림 파일 참조(assets/·외부 URL)는 전혀 없고, 디자인 그림 12장(DESIGN_ART) + 얼굴 아바타 2장(AVATAR_ART)만 data:image/webp;base64 로 내장. <img> 태그 금지
+  /* 그림 파일 참조(assets/·외부 URL)는 전혀 없고, 디자인 그림 20장(DESIGN_ART) + 얼굴 아바타 2장(AVATAR_ART)만 data:image/webp;base64 로 내장. <img> 태그 금지
      (assets/ 경로가 남아 있으면 → python3 -I tools/optimize_art.py && node tools/embed_art.js) */
   const refs = HTML.match(/[\w.\/:-]+\.(jpe?g|png|webp|gif|svg)(?=["')?#])/gi) || [];
   ok(!/<img\b/i.test(HTML) && refs.length === 0, '그림 파일 참조 없음 (assets/·외부 그림 URL 없음) ' + refs.join(','));
   ok(!/https?:\/\/[^"'\s)]*\.(jpe?g|png|webp|gif|svg)/i.test(HTML) && !/url\(\s*['"]?https?:/i.test(HTML), '외부 그림 URL 금지');
   const uris = HTML.match(/data:image\/[\w+.-]+;base64,[A-Za-z0-9+\/=]*/g) || [];
-  eq(uris.length, 14, '내장 base64 그림은 딱 14개 (카드 12 + 얼굴 아바타 2)');
+  eq(uris.length, 22, '내장 base64 그림은 딱 22개 (카드 20 + 얼굴 아바타 2) — 아니면 python3 -I tools/optimize_art.py && node tools/embed_art.js');
   ok(uris.every(u => /^data:image\/webp;base64,[A-Za-z0-9+\/]+={0,2}$/.test(u)), '내장 그림은 data:image/webp;base64 만');
   const inArt = ART_KEYS.map(k => (HTML.match(new RegExp("\\n  " + k + ": \\{ src: '(data:image\\/webp;base64,[A-Za-z0-9+\\/=]+)'")) || [])[1]);
   const inAv = AVATAR_KEYS.map(k => (HTML.match(new RegExp("\\n  '" + k + "': \\{ src: '(data:image\\/webp;base64,[A-Za-z0-9+\\/=]+)'")) || [])[1]);
   const all = inArt.concat(inAv);
-  ok(all.every(Boolean) && new Set(all).size === 14 && uris.every(u => all.includes(u)), '내장 그림 14개는 모두 DESIGN_ART 12자리 + AVATAR_ART 2자리에만 (서로 다른 그림)');
+  ok(all.every(Boolean) && new Set(all).size === 22 && uris.every(u => all.includes(u)), '내장 그림 22개는 모두 DESIGN_ART 20자리 + AVATAR_ART 2자리에만 (서로 다른 그림)');
   eq(Object.keys(HW.AVATAR_ART).sort().join(), 'hagun,hajun', 'AVATAR_ART 키 = 하준·하건');
-  eq(Object.keys(HW.DESIGN_ART).sort().join(), ART_KEYS.slice().sort().join(), 'DESIGN_ART 키 = 우주 기사단 12장');
+  eq(Object.keys(HW.DESIGN_ART).sort().join(), ART_KEYS.slice().sort().join(), 'DESIGN_ART 키 = 우주 기사단 16장 + 테마 대표 4장');
 }
 ok(!/매일국어/.test(HTML), '타사 캐릭터/브랜드 이름 없음');
 ok(!/<script[^>]+src=/i.test(HTML), '외부 스크립트 의존 없음 (단일 파일)');
@@ -190,9 +195,9 @@ ok(artOK, '모든 카드(시즌 포함) SVG 일러스트 정상 ' + artErr);
 const a1 = HW.cardArt(C[0]), a2 = HW.cardArt(C[0]);
 ok(a1.match(/id="([^"]+)"/)[1] !== a2.match(/id="([^"]+)"/)[1], '같은 카드를 두 번 그려도 그라데이션 id 고유');
 ok(HW.avatarSVG('hajun').includes('<svg') && HW.avatarSVG('hagun').includes('stroke="#1f2937" stroke-width="2"'), '하건 아바타 안경');
-eq(HW.SEASON_CARDS.length, 18, '시즌 카드 18장 (겨울 6 + 우주 기사단 12)');
+eq(HW.SEASON_CARDS.length, 22, '시즌 카드 22장 (겨울 6 + 우주 기사단 16)');
 eq(HW.SEASON_CARDS.slice(0, 6).map(c => c.id).join(), 's103,s104,s105,s106,s107,s108', '시즌 카드 번호는 102 뒤로 이어짐');
-eq(new Set(HW.ALL_CARDS.map(c => c.id)).size, 120, '전체 카드 id 고유 120');
+eq(new Set(HW.ALL_CARDS.map(c => c.id)).size, 124, '전체 카드 id 고유 124');
 ok(HW.SEASON_CARDS.every(c => HW.RARITY_MAP[c.rarity] && HW.SEASONS.some(s => s.id === c.season)), '시즌 카드 등급/시즌 유효');
 ok(HW.SEASON_CARDS.filter(c => c.season === '2026-winter').length === 6 && HW.SEASON_CARDS.filter(c => c.season === '2026-winter').every(c => c.theme === 'season'), '겨울 시즌 6장은 그대로');
 eq(HW.collection(HW.createDefaultData().profiles.hajun, 'season').total, 6, '시즌 도감 6칸 (겨울)');
@@ -201,25 +206,42 @@ eq(HW.collection(HW.createDefaultData().profiles.hajun).total, 102, '기본 도�
 /* 우주 기사단 테마 */
 {
   const S = HW.SPACE_CARDS;
-  eq(S.length, 12, '우주 기사단 12장');
-  eq(S.map(c => c.id).join(), Array.from({ length: 12 }, (_, i) => 's' + (109 + i)).join(), '우주 기사단 번호 s109~s120 (겨울 시즌 뒤)');
+  eq(S.length, 16, '우주 기사단 16장 (기존 12 + 새 4)');
+  eq(S.map(c => c.id).join(), Array.from({ length: 16 }, (_, i) => 's' + (109 + i)).join(), '우주 기사단 번호 s109~s124 (겨울 시즌 뒤, 새 4장은 기존 다음 번호)');
+  eq(S.slice(0, 12).map(c => c.id + ':' + c.name + ':' + c.rarity).join(),
+    's109:빛검 수련생:common,s110:별빛 정찰선:rare,s111:고리 행성 착륙:rare,s112:은하 수호 망토:epic,s113:꼬마 로봇 삐뽀:common,s114:빛검 첫 수업:common,' +
+    's115:우주 기사 망토:rare,s116:버섯 행성 탐험:epic,s117:형제 우주선 출동:rare,s118:로봇 친구 구출 작전:rare,s119:쌍빛검 합체:epic,s120:별빛 대전투:legend',
+    '기존 우주 기사단 12장의 id·이름·등급 그대로 (저장된 소유 카드 호환)');
+  eq(S.slice(12).map(c => [c.no, c.id, c.name, c.owner, c.rarity].join(':')).join(),
+    '121:s121:하준 메카 전투:hajun:epic,122:s122:하건 메카 출격:hagun:epic,123:s123:형제 메카 대전투:duo:legend,124:s124:형제 우주전함 출항:duo:legend',
+    '새 카드 4장: No.121 하준 메카 전투(에픽) · No.122 하건 메카 출격(에픽) · No.123 형제 메카 대전투(레전드) · No.124 형제 우주전함 출항(레전드)');
+  eq(HW.cardNoStr(S[15].no), 'No.124', '새 카드 번호 표시');
   ok(S.every(c => c.theme === 'space' && c.season === '2027-space'), '우주 기사단 카드 테마/시즌');
-  ['hajun', 'hagun', 'duo'].forEach(o => eq(S.filter(c => c.owner === o).length, 4, '우주 기사단 ' + o + ' 4장'));
+  [['hajun', 5], ['hagun', 5], ['duo', 6]].forEach(([o, n]) => eq(S.filter(c => c.owner === o).length, n, '우주 기사단 ' + o + ' ' + n + '장'));
+  {
+    /* 기존 저장 데이터(우주 기사단 12장 소유)가 새 카드 추가 뒤에도 그대로 읽힘 */
+    const d = HW.createDefaultData();
+    d.profiles.hajun.cards = { s109: { n: 2, at: 1, isNew: false }, s120: { n: 1, at: 1, isNew: false } };
+    const back = HW.normalizeData(JSON.stringify(d));
+    ok(back.profiles.hajun.cards.s109 && back.profiles.hajun.cards.s120 && HW.collection(back.profiles.hajun, 'space').owned === 2 && HW.collection(back.profiles.hajun, 'space').total === 16,
+      '기존 소유 카드(s109·s120) 유지, 도감 2 / 16');
+  }
   ok(HW.RARITIES.every(r => S.some(c => c.rarity === r.id)), '우주 기사단에 모든 등급');
   ok(['saber', 'ship', 'robot', 'planet', 'battle', 'robe'].every(sc => S.some(c => c.scene === sc)) && S.every(c => HW.SPACE_SCENES.includes(c.scene)), '장면 6종 (빛검·우주선·로봇·행성·대전투·망토) 모두 사용');
-  const banned = /제다이|jedi|스타\s*워즈|star\s*wars|다스\s*베이더|darth|베이더|vader|요다|yoda|루크|luke|스카이워커|skywalker|R2-?D2|C-?3PO|츄바카|chewbacca|한\s*솔로|han\s*solo|레아|leia|광선검|lightsaber|라이트세이버|데스\s*스타|death\s*star|X-?wing|TIE\s*파이터|tie\s*fighter|밀레니엄|millennium|포스(?!터)|the\s*force|디즈니|disney|루카스|lucas|그로구|grogu|만달로리안|mandalorian|\bBB-8\b|스톰\s*트루퍼|stormtrooper/i;
-  eq(ART_SRCS.length, 12, '제외 대상 디자인 그림 data URI 는 정확히 12개 (우주 기사단 12장)');
+  const banned = /제다이|jedi|스타\s*워즈|star\s*wars|다스\s*베이더|darth|베이더|vader|요다|yoda|루크|luke|스카이워커|skywalker|R2-?D2|C-?3PO|츄바카|chewbacca|한\s*솔로|han\s*solo|레아|leia|광선검|lightsaber|라이트세이버|데스\s*스타|death\s*star|X-?wing|TIE\s*파이터|tie\s*fighter|밀레니엄|millennium|포스(?!터)|the\s*force|디즈니|disney|루카스|lucas|그로구|grogu|만달로리안|mandalorian|\bBB-8\b|스톰\s*트루퍼|stormtrooper|건담|gundam|자쿠|zaku|모빌\s*슈트|mobile\s*suit|RX-?78|반다이|bandai/i;
+  eq(ART_SRCS.length, 20, '제외 대상 디자인 그림 data URI 는 정확히 20개 (우주 기사단 16장 + 테마 대표 4장)');
   ok(ART_SRCS.every(src => ART_SRC_OK.test(src) && src.length > 1000 && HTML.split(src).length === 2), '디자인 그림 data URI 는 순수 WebP base64 이고 HTML 에 한 번씩만 있음');
   ok(AVATAR_SRCS.every(src => ART_SRC_OK.test(src) && src.length > 1000 && HTML.split(src).length === 2), '얼굴 아바타 data URI 2개도 순수 WebP base64 이고 HTML 에 한 번씩만 있음');
-  ok(!banned.test(stripArt(HTML)), '스타워즈/디즈니 캐릭터·용어·로고 이름 없음 (디자인 그림 12개 + 아바타 2개 base64 제외)');
-  eq(stripArt(HTML).split('data:image/webp;base64,ART').length - 1, 14, '금지어 검사에서 빠지는 부분은 그림 14개 자리뿐 (카드 12 + 아바타 2)');
+  ok(!banned.test(stripArt(HTML)), '스타워즈/건담/디즈니 캐릭터·용어·로고 이름 없음 (디자인 그림 20개 + 아바타 2개 base64 제외, 메카·테마 카드 문구 포함)');
+  eq(stripArt(HTML).split('data:image/webp;base64,ART').length - 1, 22, '금지어 검사에서 빠지는 부분은 그림 22개 자리뿐 (카드 20 + 아바타 2)');
   ok(S.every(c => !banned.test(c.name)), '우주 기사단 카드 이름은 오리지널');
+  ok(S.slice(12).every(c => /메카|우주전함/.test(c.name)), '새 카드 이름은 일반 표현 (메카·우주전함)');
   const scenes = S.map(c => HW.cardArt(c));
   /* 허용: 내장 디자인 그림(<image class="design-art" href="data:image/webp;base64,…">) 카드당 1개만. 그 밖의 <image>·외부 URL·<text>는 금지 */
   const localArt = /<image class="design-art" href="data:image\/webp;base64,[A-Za-z0-9+\/=]+"[^>]*\/>/g;
   const stripped = scenes.map(s => s.replace(localArt, '').replace(' xmlns="http://www.w3.org/2000/svg"', ''));
   ok(scenes.every((s, i) => s.startsWith('<svg') && s.endsWith('</svg>') && !/NaN|undefined|<image|<text|href=|https?:|\/\//.test(stripped[i])), '우주 기사단 SVG 정상 (로컬 디자인 그림 외 외부 그림·글자 없음)');
-  eq(scenes.filter(s => (s.match(localArt) || []).length === 1).length, 12, '우주 기사단 12장 모두 디자인 그림 (각 1개)');
+  eq(scenes.filter(s => (s.match(localArt) || []).length === 1).length, 16, '우주 기사단 16장 모두 디자인 그림 (각 1개)');
   const byScene = sc => HW.cardArt(S.find(c => c.scene === sc));
   ok(/stroke="#38bdf8" stroke-width="3\.6"/.test(byScene('saber')), '빛검 장면에 빛나는 날');
   ok(byScene('ship').includes('fill="#7dd3fc" stroke="#0369a1"'), '우주선 장면에 조종석');
@@ -229,9 +251,10 @@ eq(HW.collection(HW.createDefaultData().profiles.hajun).total, 102, '기본 도�
   ok(byScene('robe').includes('fill="#fbbf24"') && byScene('robe').includes(HW.robeSVG('#2563eb').slice(0, 40)), '망토 장면에 오리지널 기사 망토');
   const duoSaber = HW.cardArt(S.find(c => c.owner === 'duo' && c.scene === 'saber'));
   ok(duoSaber.includes('#38bdf8') && duoSaber.includes('#facc15') && duoSaber.includes('#ea580c'), '쌍빛검: 하준 파랑·하건 노랑 빛검 + 각자 망토');
-  eq(HW.collection(HW.createDefaultData().profiles.hajun, 'space').total, 12, '우주 기사단 도감 12칸');
-  eq(HW.setCards('space', 'all', 'hagun').length, 4, '우주 기사단 도감: 하건 필터 4장');
-  eq(HW.setCards('space', 'legend').map(c => c.name).join(), '별빛 대전투', '우주 기사단 레전드 = 별빛 대전투 (듀오)');
+  eq(HW.collection(HW.createDefaultData().profiles.hajun, 'space').total, 16, '우주 기사단 도감 16칸');
+  eq(HW.setCards('space', 'all', 'hagun').length, 5, '우주 기사단 도감: 하건 필터 5장');
+  eq(HW.setCards('space', 'legend').map(c => c.name).join(), '별빛 대전투,형제 메카 대전투,형제 우주전함 출항', '우주 기사단 레전드 3장 (모두 듀오)');
+  eq(HW.setCards('space', 'epic').map(c => c.name).join(), '은하 수호 망토,버섯 행성 탐험,쌍빛검 합체,하준 메카 전투,하건 메카 출격', '우주 기사단 에픽 5장');
   eq(HW.setCards('hajun').length, 34, '캐릭터 탭은 기본 카드만 (우주 기사단 섞이지 않음)');
   ok(HW.avatarSVG('hajun', 'starknight').includes('#1e3a8a') && !HW.avatarSVG('hajun', 'basic').includes('#fbbf24'), '우주 기사 망토 의상');
 }
@@ -299,7 +322,7 @@ section('5. 코인 / 카드팩 / 중복 전환');
   q.coins = 100000;
   const r4 = HW.mulberry32(3);
   for (let i = 0; i < 200; i++) HW.openPacks(d3, 'hajun', 11, r4, D('2027-01-10'), 'space');
-  eq(HW.collection(q, 'space').owned, 12, '우주 기사단 12장 모두 수집 가능');
+  eq(HW.collection(q, 'space').owned, 16, '우주 기사단 16장 모두 수집 가능 (새 메카·우주전함 4장 포함)');
   eq(HW.collection(q).owned, 0, '우주 기사단 팩은 기본 도감 수집률에 영향 없음');
   ok(HW.costumeOK(q, 'starknight', '2027-01-10') && !HW.costumeOK(q, 'starknight', '2026-12-20'), '우주 기사 망토는 시즌 동안만');
   ok(d2.profiles.hagun.coins >= 0, '코인 음수 없음');
@@ -1155,7 +1178,7 @@ section('30. 새 기능 모두 사용 후 JSON 왕복 / 병합');
 }
 
 /* ------------------------------------------------------------------ */
-section('31. 디자인 그림 (우주 기사단 12장 전부 + 홈 대표 그림, SVG 대체)');
+section('31. 디자인 그림 (우주 기사단 16장 전부 + 홈 대표 그림, SVG 대체, 세로 그림 전체 표시)');
 {
   const csp = (HTML.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
   ok(/img-src data: blob:;/.test(csp) && !/img-src[^;]*(https?:|'self'|\*)/.test(csp), 'CSP 이미지: data/blob 만 (내장 그림, 외부·같은 사이트 파일 금지)');
@@ -1165,31 +1188,59 @@ section('31. 디자인 그림 (우주 기사단 12장 전부 + 홈 대표 그림
   ok(hj.rarity === 'epic' && hj.owner === 'hajun' && hj.art === 'hajun', '하준 우주 에픽 = 하준 그림');
   ok(hg.rarity === 'epic' && hg.owner === 'hagun' && hg.art === 'hagun', '하건 우주 에픽 = 하건 그림');
   eq(HW.SPACE_HERO_CARD, legend, '대표 카드 = 우주 기사단 레전드');
-  /* 카드 이름 → 그림 키 (Jenny 디자인 12장, 이름·주인과 맞아야 함) */
+  /* 카드 이름 → 그림 키 (Jenny 디자인 16장, 이름·주인과 맞아야 함) */
   const MAP = {
     '빛검 수련생': 'hajun_training', '별빛 정찰선': 'hajun_ship', '고리 행성 착륙': 'hajun_planet', '은하 수호 망토': 'hajun',
     '꼬마 로봇 삐뽀': 'hagun_robot', '빛검 첫 수업': 'hagun_lesson', '우주 기사 망토': 'hagun_cape', '버섯 행성 탐험': 'hagun',
-    '형제 우주선 출동': 'duo_ship', '로봇 친구 구출 작전': 'duo_rescue', '쌍빛검 합체': 'duo_sabers', '별빛 대전투': 'duo'
+    '형제 우주선 출동': 'duo_ship', '로봇 친구 구출 작전': 'duo_rescue', '쌍빛검 합체': 'duo_sabers', '별빛 대전투': 'duo',
+    '하준 메카 전투': 'hajun_mecha', '하건 메카 출격': 'hagun_mecha', '형제 메카 대전투': 'duo_mecha', '형제 우주전함 출항': 'duo_cruiser'
   };
-  eq(HW.SPACE_CARDS.length, 12, '우주 기사단 카드 12장');
-  ok(HW.SPACE_CARDS.every(c => MAP[c.name] && c.art === MAP[c.name]), '우주 기사단 12장 모두 맞는 디자인 그림 (이름 → 그림 키)');
+  eq(HW.SPACE_CARDS.length, 16, '우주 기사단 카드 16장');
+  ok(HW.SPACE_CARDS.every(c => MAP[c.name] && c.art === MAP[c.name]), '우주 기사단 16장 모두 맞는 디자인 그림 (이름 → 그림 키)');
   ok(HW.SPACE_CARDS.every(c => c.art.split('_')[0] === c.owner), '그림 주인 = 카드 주인 (하준·하건·듀오)');
-  eq(new Set(HW.SPACE_CARDS.map(c => c.art)).size, 12, '12장이 서로 다른 그림');
-  eq(HW.ALL_CARDS.filter(c => c.art).length, 12, '디자인 그림 카드는 우주 기사단 12장뿐 (기본·계절 카드는 SVG)');
-  for (const c of HW.SPACE_CARDS) {
-    const src = HW.DESIGN_ART[c.art].src, svg = HW.cardArt(c);
-    const img = svg.indexOf('<image class="design-art" href="' + src + '"');
-    ok(img > 0 && svg.indexOf('<rect width="160" height="120"') < img && /<circle|<path/.test(svg.slice(0, img)), c.name + ': SVG 그림 위에 디자인 그림을 겹침 (못 읽으면 SVG가 보임)');
-    const y = Number((svg.match(/class="design-art"[^>]* y="(-?[\d.]+)"/) || [])[1]), h = Number((svg.match(/class="design-art"[^>]* height="([\d.]+)"/) || [])[1]);
-    ok(y <= 0 && y + h >= 120 && /width="160"/.test(svg.slice(img)), c.name + ': 그림이 카드 틀을 빈틈없이 덮음 (y=' + y + ', h=' + h + ')');
+  eq(new Set(HW.SPACE_CARDS.map(c => c.art)).size, 16, '16장이 서로 다른 그림');
+  eq(HW.ALL_CARDS.filter(c => c.art).length, 20, '디자인 그림 카드 = 우주 기사단 16장 + 테마 대표 4장 (나머지 기본·계절 카드는 SVG)');
+  /* 테마 대표 카드 4장: 계절·여행·직업 = 그 테마 최고 등급 카드(같으면 번호 빠른 순), 명화 = 직업 「화가」 카드 */
+  {
+    const TH = HW.THEME_HERO_CARDS, RK = HW.RARITY_RANK;
+    eq(Object.keys(TH).sort().join(), 'art,job,season,travel', '테마 대표 카드 4장 (계절·여행·직업·명화)');
+    for (const t of ['season', 'travel', 'job']) {
+      const pool = HW.CARDS.filter(x => x.theme === t && !(t === 'job' && x.name === '화가'));
+      const best = Math.max(...pool.map(x => RK[x.rarity])), first = pool.filter(x => RK[x.rarity] === best).sort((a, b) => a.no - b.no)[0];
+      ok(TH[t] === first && TH[t].art === 'theme_' + t, t + ' 테마 대표 = 최고 등급 카드 ' + TH[t].name + '(' + TH[t].rarity + ') + theme_' + t + ' 그림');
+    }
+    ok(TH.art.name === '화가' && TH.art.theme === 'job' && TH.art.art === 'theme_art', '명화 그림 = 직업 테마 「화가」 카드 (기본 카드에 명화 테마 없음)');
+    eq(new Set(Object.values(TH).map(c => c.id)).size, 4, '테마 그림 4장이 서로 다른 카드에');
+    ok(HW.CARDS.filter(c => c.art).every(c => Object.values(TH).includes(c)) && HW.CARDS.filter(c => c.art).length === 4, '기본 102장 중 그림 카드는 테마 대표 4장뿐 (스포츠·모험·음식은 SVG)');
+    ok(Object.values(TH).every(c => /^c\d{3}$/.test(c.id) && HW.CARD_MAP[c.id] === c), '테마 대표 카드 id·번호 그대로 (저장 데이터 호환)');
   }
-  const base = HW.CARDS[0], seasonPlain = HW.SEASON_CARDS.find(c => c.theme !== 'space');
+  /* 카드 그림 전체 표시: 세로 120×160(3:4) 틀 + meet(contain) → 세로 그림이 위아래 잘림 없이 통째로 보임 */
+  eq([HW.TALL_ART_W, HW.TALL_ART_H].join('x'), '120x160', '디자인 그림 카드 틀 = 세로 3:4');
+  for (const c of HW.SPACE_CARDS.concat(Object.values(HW.THEME_HERO_CARDS))) {
+    const a = HW.DESIGN_ART[c.art], src = a.src, svg = HW.cardArt(c);
+    const img = svg.indexOf('<image class="design-art" href="' + src + '"');
+    ok(svg.startsWith('<svg viewBox="0 0 120 160"') && /^<svg[^>]* preserveAspectRatio="xMidYMid meet"/.test(svg) && svg.includes('class="tall-art has-design"'), c.name + ': 카드 그림 틀이 세로(120×160) + 전체 보이기(meet)');
+    ok(img > 0 && svg.indexOf('<rect width="120" height="160"') < img && /<circle|<path/.test(svg.slice(0, img)) && svg.indexOf('viewBox="0 0 160 120"') > 0 && svg.indexOf('viewBox="0 0 160 120"') < img,c.name + ': SVG 대체 그림 위에 디자인 그림을 겹침 (못 읽으면 SVG가 보임)');
+    const tag = svg.slice(img, svg.indexOf('/>', img));
+    ok(/ x="0" y="0" width="120" height="160" preserveAspectRatio="xMidYMid meet"$/.test(tag) && !/slice/.test(svg.split(src).join('')),c.name + ': 그림 전체가 틀 안에 (meet, slice 없음 = 잘림 없음)');
+    /* meet 으로 들어갔을 때 그림이 보이는 크기: 틀의 90% 이상을 채움 (너무 작게 보이지 않음) */
+    const k = Math.min(120 / a.w, 160 / a.h);
+    ok(a.w * k >= 108 && a.h * k >= 144, c.name + ': 그림이 틀을 거의 채움 (' + (a.w * k).toFixed(0) + '×' + (a.h * k).toFixed(0) + ' / 120×160)');
+    ok(HW.cardArtTall(c, null) && !HW.cardArtTall(c, 'data:image/png;base64,iVBORw0KGgo='), c.name + ': 세로 카드 배치 (아이 그림으로 바꾸면 가로 배치)');
+  }
+  const base = HW.CARDS.find(c => !c.art), seasonPlain = HW.SEASON_CARDS.find(c => c.theme !== 'space');
   ok(!HW.cardArt(base).includes('design-art') && (!seasonPlain || !HW.cardArt(seasonPlain).includes('design-art')), '기본 카드·계절 시즌 카드는 SVG 그대로');
+  ok(HW.cardArt(base).startsWith('<svg viewBox="0 0 160 120"') && !HW.cardArtTall(base, null), '기본 카드는 가로 160×120 그대로');
   const kid = 'data:image/png;base64,iVBORw0KGgo=';
-  for (const c of [legend, byName('빛검 수련생'), byName('로봇 친구 구출 작전')]) {
+  for (const c of [legend, byName('빛검 수련생'), byName('로봇 친구 구출 작전'), byName('형제 우주전함 출항'), HW.THEME_HERO_CARDS.travel, HW.THEME_HERO_CARDS.art]) {
     const kidSvg = HW.cardArt(c, kid);
     ok(kidSvg.includes(kid) && !kidSvg.includes('design-art'), c.name + ': 아이가 직접 그린 그림이 있으면 그것이 우선');
+    ok(kidSvg.includes('href="' + kid + '" x="0" y="0" width="160" height="120" preserveAspectRatio="xMidYMid meet"') && !/slice/.test(kidSvg), c.name + ': 아이 그림도 잘림 없이 전체 (meet)');
   }
+  /* 카드 CSS: 세로 카드(.tall)의 그림 칸이 남은 높이를 차지하고, SVG 가 칸 전체(100%×100%)에 맞춰 들어감 */
+  ok(/\.card\.tall \.art\{flex:1 1 0;min-height:0;position:relative;/.test(HTML) && /\.card\.tall \.art svg\{position:absolute;inset:0;width:100%;height:100%;/.test(HTML), 'CSS: 세로 그림 칸 = 남은 높이 전부, 그림은 칸 안에 contain');
+  const tallCss = (HTML.match(/\.card\.tall[^{]*\{[^}]*\}/g) || []).join('');
+  ok(tallCss && !/animation|transform/.test(tallCss), 'CSS: 세로 카드에 흔들림/움직임 애니메이션 없음');
   const hero = HW.heroArt();
   const hi = hero.indexOf('href="' + HW.DESIGN_ART.duo.src + '"');
   ok(hi > 0 && hero.indexOf('<rect width="320" height="140"') < hi && hero.indexOf('aria-label="우주 기사단') > 0, '홈 대표 그림: 듀오 그림 + SVG 형제 기사 대체 그림');
@@ -1210,10 +1261,33 @@ section('31. 디자인 그림 (우주 기사단 12장 전부 + 홈 대표 그림
     ok(bin.toString('latin1', 0, 4) === 'RIFF' && bin.toString('latin1', 8, 12) === 'WEBP' && bin.readUInt32LE(4) + 8 === bin.length, k + ': 내장 데이터가 온전한 WebP');
     ok(w === a.w && h === a.h, k + ': 그림 크기 = DESIGN_ART (' + w + 'x' + h + ')');
     ok(w >= 320 && w <= 800 && h > w, k + ': 세로 그림, 가로 320~800px (' + w + 'px)');
-    const file = path.join(__dirname, 'assets', 'space-' + k.replace(/_/g, '-') + '.webp');
+    const file = path.join(__dirname, 'assets', artFile(k));
     if (fs.existsSync(file)) ok(fs.readFileSync(file).equals(bin), k + ': 내장 데이터 = assets/ 최적화본 (다시 만들었으면 node tools/embed_art.js)');
   }
-  eq(Object.keys(HW.DESIGN_ART).length, 12, '내장 디자인 그림 12장');
+  eq(Object.keys(HW.DESIGN_ART).length, 20, '내장 디자인 그림 20장 (우주 기사단 16 + 테마 대표 4)');
+  ok(THEME_ART_KEYS.every(k => HW.DESIGN_ART[k] && HW.DESIGN_ART[k].w >= 320 && HW.DESIGN_ART[k].w <= 800 && /^data:image\/webp;base64,/.test(HW.DESIGN_ART[k].src)),
+    '테마 대표 그림 4장 최적화 후 base64 내장 (아니면 python3 -I tools/optimize_art.py && node tools/embed_art.js)');
+  /* 용량 관리: 20장으로 늘어 한 장 예산을 56KB 로 낮춤 (tools/optimize_art.py BUDGET).
+     72KB 예산 때 만든 12장이 그대로 남아 index.html 이 2118KB 가 됐던 일 → 20장 전부를 실제 바이트로 검사 */
+  const ART_BUDGET = 56 * 1024;
+  const overArt = Object.keys(HW.DESIGN_ART).filter(k => Buffer.from(HW.DESIGN_ART[k].src.slice(HW.DESIGN_ART[k].src.indexOf(',') + 1), 'base64').length > ART_BUDGET);
+  ok(overArt.length === 0, '디자인 그림 20장 각각 원본 56KB 이하 (optimize_art.py BUDGET)' + (overArt.length ? ' — 초과: ' + overArt.join(', ') + ' → python3 -I tools/optimize_art.py && node tools/embed_art.js' : ''));
+  ok(total <= 20 * ART_BUDGET, '디자인 그림 20장 원본 합계 1120KB 이하 (' + Math.round(total / 1024) + 'KB)');
+  const overFiles = Object.keys(HW.DESIGN_ART).filter(k => { const f = path.join(__dirname, 'assets', artFile(k)); return fs.existsSync(f) && fs.statSync(f).size > ART_BUDGET; });
+  ok(overFiles.length === 0, 'assets/ 카드 그림 파일도 모두 56KB 이하 (예전 예산 파일 없음)' + (overFiles.length ? ' — ' + overFiles.join(', ') : ''));
+  /* 도구 설정 = 테스트 기준 (한쪽만 바꾸면 실패) */
+  const toolSrc = (f) => { const p = path.join(__dirname, 'tools', f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; };
+  const optPy = toolSrc('optimize_art.py'), embJs = toolSrc('embed_art.js'), embPy = toolSrc('embed_art.py');
+  if (optPy) {
+    const m = optPy.match(/^MAX_W, MIN_W, Q_START, Q_MIN, BUDGET = (\d+), (\d+), (\d+), (\d+), (\d+) \* 1024$/m);
+    ok(m && +m[5] * 1024 === ART_BUDGET, 'optimize_art.py BUDGET = 56KB (테스트 기준과 같음)');
+    ok(m && +m[1] <= 800 && +m[2] >= 320 && +m[2] <= 400 && +m[2] < +m[1] && +m[4] >= 50, 'optimize_art.py 크기: 최대 가로 ≤ 800, 최소 가로 320~400 (예산을 꼭 맞출 수 있게), 최저 품질 ≥ 50');
+    ok(/def check_all\(\)/.test(optPy) && /return check_all\(\)/.test(optPy), 'optimize_art.py 가 끝에 assets/ 카드 20장 전부를 예산으로 검사');
+  }
+  if (embJs) ok(/const CARD_BUDGET = 56 \* 1024;/.test(embJs) && /else \{\s*fs\.writeFileSync\(htmlPath/.test(embJs), 'embed_art.js: 카드 한 장 56KB 검사 + 목표 초과면 index.html 을 쓰지 않음');
+  if (embPy) ok(/^CARD_BUDGET = 56 \* 1024$/m.test(embPy) && /return 1\n    with open\(html_path, 'w'/.test(embPy), 'embed_art.py: 카드 한 장 56KB 검사 + 목표 초과면 index.html 을 쓰지 않음');
+  ok(['hajun_mecha', 'hagun_mecha', 'duo_mecha', 'duo_cruiser'].every(k => HW.DESIGN_ART[k] && HW.DESIGN_ART[k].w >= 320 && HW.DESIGN_ART[k].w <= 800 && /^data:image\/webp;base64,/.test(HW.DESIGN_ART[k].src)),
+    '새 그림 4장(메카·우주전함) 최적화 후 base64 내장 (아니면 python3 -I tools/optimize_art.py hajun_mecha hagun_mecha duo_mecha duo_cruiser && node tools/embed_art.js)');
   /* 얼굴 아바타 2장: 192px 이하 정사각형 WebP, 작게 (assets/ 최적화본과 같아야 함) */
   let avTotal = 0;
   for (const k of AVATAR_KEYS) {
@@ -1238,8 +1312,21 @@ section('31. 디자인 그림 (우주 기사단 12장 전부 + 홈 대표 그림
   ok(!HW.parentAvatarSVG().includes('<image'), '부모 아바타는 SVG 그대로');
   ok(avTotal < 48 * 1024, '얼굴 아바타 2장 base64 합계 48KB 미만 (' + Math.round(avTotal / 1024) + 'KB)');
   const b64 = ART_SRCS.reduce((s, src) => s + src.length, 0) + avTotal;
-  ok(b64 < 1.2 * 1024 * 1024, '내장 그림(카드 12 + 아바타 2, base64) 합계 1.2MB 미만 (' + Math.round(b64 / 1024) + 'KB, 카드 원본 ' + Math.round(total / 1024) + 'KB)');
+  ok(b64 < 1.6 * 1024 * 1024, '내장 그림(카드 20 + 아바타 2, base64) 합계 1.6MB 미만 (' + Math.round(b64 / 1024) + 'KB, 카드 원본 ' + Math.round(total / 1024) + 'KB)');
   ok(Buffer.byteLength(HTML) < 2 * 1024 * 1024, 'index.html 2MB 미만 (' + Math.round(Buffer.byteLength(HTML) / 1024) + 'KB)');
+}
+
+/* ------------------------------------------------------------------ */
+section('32. 카드 전투 게임 없음 (만들지 않기로 함)');
+{
+  ok(!Object.keys(HW).some(k => /battle|cardStats/i.test(k)), 'HW 에 카드 전투 함수 없음');
+  ok(!Object.keys(HW.ECON).some(k => /^battle/.test(k)), 'ECON 에 카드 전투 설정 없음');
+  const p = HW.createDefaultData().profiles.hajun;
+  ok(!('battles' in p.stats) && !('battleWins' in p.stats) && !('battles' in p.daily), '프로필에 전투 기록 필드 없음 (저장 데이터 그대로)');
+  const withOld = HW.createDefaultData(); withOld.profiles.hajun.stats.battles = 3; withOld.profiles.hajun.daily.battles = 1;
+  const nb = HW.normalizeData(JSON.stringify(withOld)).profiles.hajun;
+  ok(!('battles' in nb.stats) && !('battles' in nb.daily), '중단된 작업에서 남았을 수 있는 battles 필드는 읽을 때 버림');
+  ok(!/\.bt-|\.cstat|data-act="battle-|카드 전투|viewBattle/.test(stripArt(HTML)), 'index.html 에 카드 전투 화면·CSS·문구 없음');
 }
 
 /* ------------------------------------------------------------------ */
@@ -1380,9 +1467,9 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     click('binder-owner', 'season'); ok(app().includes('시즌'), '도감: 시즌 카드 탭');
     ok(app().includes('data-arg="space"') && app().includes('우주 기사단 <small>'), '도감: 우주 기사단 탭');
     click('binder-owner', 'space');
-    ok(app().includes('우주 기사단 카드') && app().includes('data-act="binder-sub"') && app().includes('1 / 2'), '도감: 우주 기사단 12장 → 2페이지 + 주인 필터');
-    click('binder-sub', 'duo'); ok(app().includes('1 / 1') && app().includes('0 / 4장'), '우주 기사단: 듀오 필터 4칸');
-    click('binder-rarity', 'legend'); ok(app().includes('0 / 1장'), '우주 기사단: 등급 + 주인 필터 함께');
+    ok(app().includes('우주 기사단 카드') && app().includes('data-act="binder-sub"') && app().includes('1 / 2'), '도감: 우주 기사단 16장 → 2페이지 + 주인 필터');
+    click('binder-sub', 'duo'); ok(app().includes('1 / 1') && app().includes('0 / 6장'), '우주 기사단: 듀오 필터 6칸');
+    click('binder-rarity', 'legend'); ok(app().includes('0 / 3장'), '우주 기사단: 등급 + 주인 필터 함께 (듀오 레전드 3장)');
     click('binder-owner', 'hajun'); ok(!app().includes('data-act="binder-sub"') && app().includes('1 / 1'), '캐릭터 탭에서는 주인 필터 숨김, 등급 필터 유지');
     click('binder-rarity', 'all');
     click('cards-tab', 'shop');
@@ -1396,8 +1483,16 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
         return await_(800);
       }).then(() => {
         ok(ov().includes('우주 기사단') && ov().includes('짜잔'), '우주 기사단 카드 뒤집기');
+        ok(/class="card (common|rare|epic|legend) tall"/.test(ov()) && ov().includes('<svg viewBox="0 0 120 160"') && ov().includes('preserveAspectRatio="xMidYMid meet"'), '카드팩 개봉: 우주 기사단 카드는 세로 틀 + 그림 전체 표시');
         click('pack-binder');
         ok(app().includes('우주 기사단 카드') && app().includes('slot-btn'), '팩 → 우주 기사단 도감으로 이동');
+        ok(/class="card (common|rare|epic|legend) tall"/.test(app()) && app().includes('<svg viewBox="0 0 120 160"'), '도감: 우주 기사단 카드는 세로 틀 (그림 전체 표시)');
+        const viewId = (app().match(/data-act="card-view" data-arg="(s\d+)"/) || [])[1];
+        if (viewId) {
+          click('card-view', viewId);
+          ok(/class="card (common|rare|epic|legend) tall"/.test(ov()) && ov().includes('preserveAspectRatio="xMidYMid meet"'), '상세 보기: 우주 기사단 카드 세로 틀 + 그림 전체 표시');
+          click('modal-close');
+        }
       });
     }
     ok(!app().includes('data-arg="space-11"'), '상점: 시즌 밖에서는 우주 기사단 팩 숨김');
@@ -1528,6 +1623,11 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     click('title-set', 'steady'); eq(saved().profiles.hajun.title, 'steady', '대표 칭호 선택 저장');
     ok(app().includes('레벨업 진화') && (app().match(/class="evo-step/g) || []).length === HW.EVOLUTIONS.length, '설정: 진화 단계 5개');
     click('nav', 'map'); ok(app().includes('class="adv-map"'), '지도 다시 열기');
+    /* 카드 전투 게임은 만들지 않음: 대결 탭에 없고, 없는 탭 이름을 주면 오늘의 대결로 */
+    click('nav', 'arena');
+    ok(!app().includes('data-arg="battle"') && !app().includes('카드 전투'), '대결·놀이: 카드 전투 탭 없음');
+    click('arena-tab', 'battle'); ok(app().includes('오늘의 대결') && !app().includes('data-act="battle-'), '없는 탭(battle) → 오늘의 대결 화면');
+    click('nav', 'map');
     click('profile', 'parent');
     ok(app().includes('보호권') && app().includes('진화 단계') && app().includes('칭호'), '부모 보기: 보호권·칭호·진화');
     ok(app().includes(avImg('hajun')) && app().includes(avImg('hagun')), '부모 보기: 형제 얼굴 그림 아바타');

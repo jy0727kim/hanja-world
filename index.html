@@ -416,10 +416,10 @@ table.tbl td,table.tbl th{padding:6px 4px;border-bottom:1px solid var(--line);te
 .mstop.open{background:conic-gradient(#22c55e var(--p),#bbf7d0 0)}
 .mstop.locked,.mstop.roadmap{background:repeating-linear-gradient(45deg,#e5e7eb 0 6px,#f3f4f6 6px 12px);color:#6b7280;opacity:.6;filter:grayscale(1)}
 .mstop.roadmap{opacity:.45}
-.mstop.here{box-shadow:0 0 0 0 rgba(249,115,22,.6),var(--shadow);animation:mapPulse 1.6s infinite;border-color:#fff7ed}
+/* 현재 급수: 움직임 없이 고정 주황 테두리로만 강조 (흔들림·깜빡임 없음) */
+.mstop.here{box-shadow:0 0 0 6px rgba(249,115,22,.55),var(--shadow);border-color:#fff7ed;animation:none}
 .mstop:focus-visible{outline:4px solid #2563eb;outline-offset:2px}
-@keyframes mapPulse{70%{box-shadow:0 0 0 16px rgba(249,115,22,0),var(--shadow)}100%{box-shadow:0 0 0 0 rgba(249,115,22,0),var(--shadow)}}
-.map-me{position:absolute;width:13%;transform:translate(-50%,-62%);z-index:3;pointer-events:none;animation:float 2.4s ease-in-out infinite;text-align:center}
+.map-me{position:absolute;width:13%;transform:translate(-50%,-62%);z-index:3;pointer-events:none;animation:none;text-align:center}
 .map-me svg{width:100%;height:auto;display:block;border:3px solid #fff;border-radius:50%;box-shadow:var(--shadow)}
 .map-me span{display:inline-block;margin-top:-6px;background:#f97316;color:#fff;font-size:.62rem;font-weight:900;border-radius:8px;padding:0 6px}
 /* ---------- 홈 동기부여 ---------- */
@@ -428,7 +428,7 @@ table.tbl td,table.tbl th{padding:6px 4px;border-bottom:1px solid var(--line);te
 .mot{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 12px}
 .mot .num{font-size:1.5rem}
 .mot.streak{border-color:#fdba74;background:linear-gradient(135deg,#fff7ed,#fff)}
-.mot.streak .flame{font-size:2.6rem;animation:pop .9s ease-in-out infinite alternate;transform-origin:50% 90%}
+.mot.streak .flame{font-size:2.6rem;animation:none}
 .mot.streak.cold .flame{filter:grayscale(1);opacity:.5;animation:none}
 .mot .freeze{font-size:.8rem;font-weight:800;color:#0369a1}
 .mot .ice{opacity:.25}.mot .ice.on{opacity:1}
@@ -437,7 +437,7 @@ table.tbl td,table.tbl th{padding:6px 4px;border-bottom:1px solid var(--line);te
 .mot.chest .chest-ico{font-size:2.4rem}
 .mot.chest .chest-ico.locked{filter:grayscale(1);opacity:.45}
 .mot.chest.ready{border-color:#f59e0b;background:linear-gradient(135deg,#fef3c7,#fff)}
-.mot.chest.ready .chest-ico{animation:shake 1.2s infinite}
+.mot.chest.ready .chest-ico{animation:none}
 .mot.duo{grid-column:1/-1}
 .duo-gauge{display:flex;height:16px;border-radius:999px;background:#e5e7eb;overflow:hidden;margin:6px 0 2px}
 .duo-gauge i{display:block;height:100%}
@@ -477,7 +477,7 @@ table.tbl td,table.tbl th{padding:6px 4px;border-bottom:1px solid var(--line);te
 .award-rows{display:grid;gap:8px}
 .award-row{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 12px}
 @media (max-width:420px){.podium{gap:8px}.podium-col .av{width:56px}.podium-col.first .av{width:66px}.stamp .ring .big{font-size:1.25rem}}
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.mstop.here,.map-me,.mot.streak .flame,.mot.chest .chest-ico{animation:none!important}}
 </style>
 </head>
 <body>

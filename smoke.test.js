@@ -48,6 +48,20 @@ ok(!/<script[^>]+src=/i.test(HTML), '외부 스크립트 의존 없음 (단일 �
   ok(/html\{font-size:10[6-9]/.test(HTML) && /html\{font-size:11\d/.test(HTML), '기본 글자 크기 확대 (17px / 태블릿 18px)');
   ok(!/font-family:system-ui,sans-serif\}/.test(HTML), '작은 글씨도 본문 글꼴 사용');
 }
+{
+  /* 흔들림 금지: 급수 지도(현재 급수·내 아바타)와 연속 불꽃, 보물상자는 움직이지 않는다 */
+  const rule = (sel) => { const m = HTML.match(new RegExp('(?:^|\\n|\\})' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{([^}]*)\\}')); return m ? m[1] : null; };
+  const still = (sel) => { const r = rule(sel); return r !== null && !/animation:(?!none)/.test(r) && !/animation-name/.test(r); };
+  ok(still('.mstop.here'), '현재 급수 노드: 애니메이션 없음');
+  ok(/box-shadow:0 0 0 \d+px rgba\(249,115,22/.test(rule('.mstop.here') || ''), '현재 급수 노드: 고정 주황 테두리로 강조');
+  ok(still('.map-me'), '지도 내 아바타: 떠다니기 없음');
+  ok(still('.mot.streak .flame'), '연속 불꽃: 깜빡임/흔들림 없음');
+  ok(still('.mot.chest.ready .chest-ico'), '보물상자: 흔들림 없음');
+  ok(!/@keyframes mapPulse/.test(HTML), '지도 펄스 키프레임 제거');
+  const rm = (HTML.match(/@media \(prefers-reduced-motion:reduce\)\{([\s\S]*?\})\}/) || [])[1] || '';
+  ok(/animation-iteration-count:1!important/.test(rm) && /animation-duration:\.01ms!important/.test(rm), '동작 줄이기: 반복 애니메이션 1회로 제한');
+  ok(/\.mstop\.here,\.map-me,\.mot\.streak \.flame,\.mot\.chest \.chest-ico\{animation:none!important\}/.test(rm), '동작 줄이기: 지도·불꽃·상자 animation:none 보장');
+}
 ok(/id="setBtn"[^>]*data-act="nav"[^>]*data-arg="settings"[^>]*>[^<]*<span class="long">설정·동기화<\/span>/.test(HTML), '헤더에 "설정·동기화" 버튼');
 ['app', 'nav', 'overlayRoot', 'toasts', 'recovery', 'recoveryMsg', 'whoSwitch', 'coinVal', 'syncDot', 'setBtn'].forEach(id => ok(HTML.includes('id="' + id + '"'), '#' + id + ' 존재'));
 ['subject-hanja', 'hw-core', 'hw-ui'].forEach(id => {

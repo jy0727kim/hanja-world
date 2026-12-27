@@ -793,6 +793,321 @@ section('20. 모든 활동 후 JSON 왕복 / 병합');
 }
 
 /* ------------------------------------------------------------------ */
+section('22. 동기부여 ① 연속 불꽃 + 보호권 (날짜 경계 · 자동 사용 · 정리)');
+{
+  eq(HW.daysBetween('2026-12-31', '2027-01-01'), 1, '연 경계 하루 차이');
+  eq(HW.daysBetween('2024-02-28', '2024-03-01'), 2, '윤년 2월 경계');
+  eq(HW.daysBetween('2026-03-28', '2026-03-30'), 2, '3월 말 (서머타임 지역에서도 UTC 비교)');
+  ok(isNaN(HW.daysBetween('x', '2026-01-01')), '잘못된 날짜 → NaN');
+  const d = HW.createDefaultData(), p = d.profiles.hajun;
+  eq(J([p.freezes, p.freezeDays, p.chests, p.titles, p.title, p.duo]), J([0, [], {}, [], '', { weeks: [], tickets: 0, used: 0, wins: 0 }]), '새 필드 기본값');
+  let ev;
+  for (let i = 1; i <= 7; i++) ev = HW.learnChar(d, 'hajun', HW.HANJA_ORDER[i], D('2026-12-0' + i));
+  ok(p.streak === 7 && p.freezes === 1 && ev.freezeGot === 1, '7일 연속 → 보호권 1개 지급');
+  ok(ev.newTitles && ev.newTitles.includes('steady'), '7일 연속 → 꾸준왕 칭호 알림');
+  HW.learnChar(d, 'hajun', HW.HANJA_ORDER[20], D('2026-12-07'));
+  eq(p.freezes, 1, '같은 날 다시 공부해도 보호권 중복 지급 없음');
+  let si = HW.streakInfo(p, D('2026-12-07'));
+  ok(si.studiedToday && si.streak === 7 && si.nextFreezeIn === 7, '오늘 공부함, 다음 보호권까지 7일');
+  si = HW.streakInfo(p, D('2026-12-09'));
+  ok(si.alive && si.streak === 7 && si.willUse === 1 && !si.studiedToday, '하루 놓친 다음 날: 보호권 1개로 지킬 예정 (표시만, 데이터 그대로)');
+  eq(p.freezes, 1, 'streakInfo 는 보호권을 쓰지 않음');
+  ev = HW.learnChar(d, 'hajun', HW.HANJA_ORDER[9], D('2026-12-09'));
+  ok(ev.freezeUsed === 1 && p.streak === 8 && p.freezes === 0 && p.freezeDays.join() === '2026-12-08', '놓친 날(12-08) 보호권 자동 사용 → 연속 8일');
+  si = HW.streakInfo(p, D('2026-12-12'));
+  ok(!si.alive && si.broken && si.streak === 0, '보호권 없이 이틀 놓치면 불꽃 꺼짐 표시');
+  HW.learnChar(d, 'hajun', HW.HANJA_ORDER[10], D('2026-12-12'));
+  eq(p.streak, 1, '보호권 없으면 연속 1일로');
+  /* 보호권이 모자라면 쓰지 않고 남김 */
+  const d2 = HW.createDefaultData(), q = d2.profiles.hagun;
+  q.lastDay = '2026-12-01'; q.streak = 5; q.freezes = 1;
+  ev = HW.learnChar(d2, 'hagun', '一', D('2026-12-04'));
+  ok(q.streak === 1 && q.freezes === 1 && !ev.freezeUsed, '놓친 날 2일 > 보호권 1개 → 연속 1일, 보호권 유지');
+  q.lastDay = '2026-12-04'; q.streak = 3; q.freezes = 2;
+  ev = HW.learnChar(d2, 'hagun', '二', D('2026-12-07'));
+  ok(q.streak === 4 && q.freezes === 0 && ev.freezeUsed === 2 && q.freezeDays.join() === '2026-12-05,2026-12-06', '놓친 날 2일 = 보호권 2개 → 둘 다 사용, 연속 유지');
+  /* 연·월 경계 */
+  q.lastDay = '2026-12-31'; q.streak = 6; q.freezes = 0;
+  ev = HW.learnChar(d2, 'hagun', '三', D('2027-01-01'));
+  ok(q.streak === 7 && q.freezes === 1 && ev.freezeGot === 1, '12/31 → 1/1 연속 + 7일째 보호권');
+  q.lastDay = '2027-01-31'; q.streak = 2; q.freezes = 1;
+  HW.learnChar(d2, 'hagun', '四', D('2027-02-02'));
+  ok(q.streak === 3 && q.freezes === 0 && q.freezeDays.includes('2027-02-01'), '월 경계에서 놓친 날(2/1) 보호권 사용');
+  /* 최대 2개 */
+  const d3 = HW.createDefaultData(), r = d3.profiles.hajun;
+  for (let i = 0; i < 21; i++) HW.learnChar(d3, 'hajun', '一', new Date(2026, 10, 1 + i, 10));
+  ok(r.streak === 21 && r.freezes === HW.ECON.freezeMax && HW.ECON.freezeMax === 2, '21일 연속이어도 보호권 최대 2개');
+  eq(HW.streakInfo(r, new Date(2026, 10, 21, 10)).nextFreezeIn, 7, '보호권 가득일 때도 다음 7의 배수 안내');
+  /* 정리(sanitize) */
+  const bad = HW.normalizeData({ profiles: { hajun: { freezes: 99, freezeDays: ['2026-12-01', 'x', '2026-12-01', 5], daily: { day: '2026-12-01', freezeUsed: 50, freezeGot: 9 } }, hagun: { freezes: -3 } } });
+  ok(bad.profiles.hajun.freezes === 2 && bad.profiles.hajun.freezeDays.join() === '2026-12-01' && bad.profiles.hagun.freezes === 0, '보호권 수/날짜 정리 (최대 2, 음수 0, 중복·잘못된 날 제거)');
+  ok(bad.profiles.hajun.daily.freezeUsed === 2 && bad.profiles.hajun.daily.freezeGot === 1, '오늘 보호권 기록 정리');
+  const legacy = HW.normalizeData({ profiles: { hajun: { xp: 120, streak: 3, lastDay: '2026-12-01', learned: { '一': '2026-12-01' } } } });
+  ok(legacy.profiles.hajun.freezes === 0 && Array.isArray(legacy.profiles.hajun.titles) && legacy.profiles.hajun.duo.tickets === 0 && legacy.profiles.hajun.streak === 3, '구버전 데이터(새 필드 없음) → 기본값, 기존 값 유지');
+  eq(J(HW.normalizeData(J(d))), J(d), '보호권 기록 JSON 왕복 보존');
+}
+
+/* ------------------------------------------------------------------ */
+section('23. 동기부여 ② 레벨업 진화');
+{
+  eq(HW.EVOLUTIONS.map(e => e.level).join(), '1,3,6,10,15', '진화 단계 레벨 1·3·6·10·15');
+  let e = HW.evolutionInfo(0);
+  ok(e.index === 0 && e.level === 1 && e.next.level === 3 && e.levelsLeft === 2, 'Lv.1 새싹, 다음 진화까지 2레벨');
+  e = HW.evolutionInfo(250);
+  ok(e.index === 1 && e.levelsLeft === 3, 'XP 250 = Lv.3 → 2단계, 다음까지 3레벨');
+  ok(HW.evolutionInfo(999999).max && HW.evolutionInfo(999999).levelsLeft === 0, '최고 단계');
+  const d = HW.createDefaultData(), p = d.profiles.hajun;
+  p.xp = 245;
+  const ev = HW.learnChar(d, 'hajun', '一', D('2026-12-01'));
+  ok(ev.levelUp === 3 && ev.evolved && ev.evolved.index === 1 && ev.evolved.name === '초록빛 수련생', '레벨업으로 진화 단계가 바뀌면 진화 알림');
+  const ev2 = HW.learnChar(d, 'hajun', '二', D('2026-12-01'));
+  ok(!ev2.evolved, '진화 단계가 그대로면 알림 없음');
+  const a4 = HW.avatarSVG('hajun', 'basic', 4), a0 = HW.avatarSVG('hajun', 'basic');
+  ok(a4.includes('#facc15') && a4.includes('황금 한자 마스터') && !a0.includes('#a3e635') && !a0.includes('#facc15'), '진화 단계별 빛검 색, 단계 미지정이면 예전 그림');
+  const heroEvo = HW.avatarSVG('hajun', 'hero', 2);
+  ok(heroEvo.includes('#7c3aed') && heroEvo.includes('#38bdf8') && heroEvo.includes('#0284c7'), '의상(영웅 망토) + 진화(하늘빛 빛검·목도리) 함께');
+  ok(HW.EVOLUTIONS.every((x, i) => { const s = HW.avatarSVG('hagun', 'winter', i); return s.startsWith('<svg') && s.endsWith('</svg>') && !/NaN|undefined/.test(s); }), '모든 진화 단계 SVG 정상');
+  eq(HW.COSTUMES.length, 6, '기존 의상 6종 그대로');
+}
+
+/* ------------------------------------------------------------------ */
+section('24. 동기부여 ③ 미션 보물상자 (하루 1번 · 랜덤 범위)');
+{
+  function missionDone(d, pid, day) {
+    HW.missionStatus(d, pid, day).chars.forEach(c => HW.learnChar(d, pid, c, day));
+    HW.recordQuiz(d, pid, { correct: 4, total: 5 }, day);
+    HW.recordWrite(d, pid, '一', 2, day); return HW.recordWrite(d, pid, '二', 2, day);
+  }
+  const d = HW.createDefaultData(), day = D('2026-12-05'), p = d.profiles.hajun;
+  ok(!HW.chestStatus(d, 'hajun', day).ready && HW.openChest(d, 'hajun', Math.random, day).error === 'mission', '미션 전엔 상자 없음');
+  const ev = missionDone(d, 'hajun', day);
+  ok(ev.mission && ev.chestReady, '미션 완료 → 보물상자 등장 알림');
+  ok(HW.chestStatus(d, 'hajun', day).ready, '상자 열 수 있음');
+  ok(!HW.chestStatus(d, 'hagun', day).ready, '형제 상자는 따로');
+  const c0 = p.coins;
+  let r = HW.openChest(d, 'hajun', seq([0.0, 0.0]), day);
+  ok(r.ok && r.kind === 'coins' && r.coins === 10 && p.coins === c0 + 10, '시드 고정: 코인 10 (최소값)');
+  eq(J(p.chests['2026-12-05']), J({ r: 'coins', n: 10 }), '오늘 상자 기록');
+  r = HW.openChest(d, 'hajun', seq([0.0, 0.99]), day);
+  ok(!r.ok && r.error === 'opened' && p.coins === c0 + 10, '하루 1번 (두 번째는 거부, 코인 그대로)');
+  ok(!HW.chestStatus(d, 'hajun', D('2026-12-06')).ready, '다음 날은 다시 미션을 끝내야 함');
+  eq(HW.chestKind(() => 0.49), 'coins', '확률표: 0~50% 코인');
+  eq(HW.chestKind(() => 0.5), 'xp', '확률표: 50~75% XP');
+  eq(HW.chestKind(() => 0.8), 'piece', '확률표: 75~90% 메달 조각');
+  eq(HW.chestKind(() => 0.9999), 'card', '확률표: 90~100% 카드');
+  /* 여러 시드로 범위 검증 */
+  const seen = {}; let inRange = true, bad = '';
+  for (let s = 1; s <= 400; s++) {
+    const x = HW.createDefaultData(), xp = x.profiles.hagun, dd = D('2026-12-10');
+    HW.rollDaily(xp, dd); xp.daily.missionClaimed = true;
+    const xp0 = xp.xp, co0 = xp.coins, res = HW.openChest(x, 'hagun', HW.mulberry32(s), dd);
+    seen[res.kind] = (seen[res.kind] || 0) + 1;
+    const E = HW.ECON;
+    if (res.kind === 'coins' && !(res.coins >= E.chestCoins[0] && res.coins <= E.chestCoins[1] && xp.coins === co0 + res.coins)) { inRange = false; bad = 'coins ' + res.coins; }
+    if (res.kind === 'xp' && !(res.xp >= E.chestXP[0] && res.xp <= E.chestXP[1] && xp.xp === xp0 + res.xp)) { inRange = false; bad = 'xp ' + res.xp; }
+    if (res.kind === 'piece' && !(res.pieces >= E.chestPieces[0] && res.pieces <= E.chestPieces[1] && xp.medals.pieces === res.pieces)) { inRange = false; bad = 'piece ' + res.pieces; }
+    if (res.kind === 'card' && !(res.card && xp.cards[res.card.id] && ['hagun', 'duo'].includes(HW.CARD_MAP[res.card.id].owner))) { inRange = false; bad = 'card'; }
+  }
+  ok(inRange, '보상 범위: 코인 10~25 · XP 30~60 · 조각 1~2 · 카드(내 카드/듀오) ' + bad);
+  ok(HW.CHEST_ORDER.every(k => seen[k] > 0) && seen.coins > seen.card, '네 가지 보상 모두 나옴, 코인이 가장 흔함 ' + J(seen));
+  const t = HW.createDefaultData(), tp = t.profiles.hajun, td = D('2026-12-11');
+  HW.rollDaily(tp, td); tp.daily.missionClaimed = true; tp.medals.pieces = 9;
+  r = HW.openChest(t, 'hajun', seq([0.8, 0.99]), td);
+  ok(r.kind === 'piece' && r.pieces === 2 && r.trophies === 1 && tp.medals.pieces === 1 && r.coins === HW.ECON.trophyCoins, '조각 10개 모이면 트로피 + 20코인');
+  const dirty = HW.normalizeData({ profiles: { hajun: { chests: { '2026-12-01': { r: 'coins', n: 9999 }, '2026-12-02': { r: 'nope', n: 1 }, 'bad': { r: 'xp', n: 1 }, '2026-12-03': { r: 'card', n: 3, id: 'c999' } } } } });
+  eq(J(dirty.profiles.hajun.chests), J({ '2026-12-01': { r: 'coins', n: 25 }, '2026-12-03': { r: 'card', n: 3 } }), '상자 기록 정리 (상한·모르는 보상·잘못된 날짜·카드 id)');
+  eq(J(HW.normalizeData(J(d))), J(d), '상자 기록 JSON 왕복 보존');
+}
+
+/* ------------------------------------------------------------------ */
+section('25. 동기부여 ④ 형제 협동 주간 게이지 + 듀오 레전드 도전권');
+{
+  const d = HW.createDefaultData(), W = '2026-12-07';
+  d.profiles.hajun.weeks[W] = { xp: 200, missions: 3, qc: 0, qt: 0 };
+  d.profiles.hagun.weeks[W] = { xp: 250, missions: 2, qc: 0, qt: 0 };
+  let g = HW.duoGauge(d, W);
+  ok(g.points.hajun === 260 && g.points.hagun === 290 && g.total === 550 && g.pct === 92 && !g.done, '게이지 = 둘의 (XP + 미션×20) 합계, 550/600 = 92%');
+  eq(HW.duoClaimable(d, 'hajun', D('2026-12-10')).length, 0, '목표 전엔 도전권 없음');
+  d.profiles.hagun.weeks[W].xp = 300;
+  g = HW.duoGauge(d, W);
+  ok(g.total === 600 && g.done && g.pct === 100, '600 달성 → 100%');
+  d.profiles.hagun.weeks[W].xp = 2000;
+  eq(HW.duoGauge(d, W).pct, 100, '게이지는 100%를 넘지 않음');
+  eq(HW.duoClaimable(d, 'hajun', D('2026-12-10')).join(), W, '달성한 주(진행 중이어도) 도전권 받기 가능');
+  eq(HW.duoClaimable(d, 'hajun', D('2026-12-01')).length, 0, '미래 주는 받을 수 없음');
+  let c = HW.claimDuoTicket(d, 'hajun', D('2026-12-10'));
+  ok(c.ok && c.tickets === 1 && d.profiles.hajun.duo.tickets === 1, '하준 도전권 1장');
+  ok(!HW.claimDuoTicket(d, 'hajun', D('2026-12-12')).ok, '같은 주 중복 수령 불가');
+  ok(HW.claimDuoTicket(d, 'hagun', D('2026-12-12')).tickets === 1, '하건도 자기 도전권 1장');
+  const W2 = '2026-12-14';
+  d.profiles.hajun.weeks[W2] = { xp: 700, missions: 0, qc: 0, qt: 0 };
+  d.profiles.hajun.duo.tickets = HW.ECON.duoTicketMax;
+  c = HW.claimDuoTicket(d, 'hajun', D('2026-12-15'));
+  ok(c.ok && c.tickets === 0 && c.overflow === 1 && d.profiles.hajun.duo.tickets === 3, '최대 3장 보관');
+  /* 레전드 도전 */
+  const L = HW.createDefaultData(), lp = L.profiles.hajun;
+  ok(HW.recordLegend(L, 'hajun', { correct: 10, total: 10 }, Math.random, D('2026-12-10')).error === 'ticket', '도전권 없으면 도전 불가');
+  eq(HW.legendQuiz(lp, Math.random).length, 0, '배운 한자 4자 미만이면 문제 없음');
+  HW.HANJA_ORDER.slice(0, 8).forEach(ch => { lp.learned[ch] = '2026-12-01'; });
+  ok(HW.legendQuiz(lp, HW.mulberry32(1)).length === 10 && HW.legendQuiz(lp, HW.mulberry32(1)).every(q => lp.learned[q.target]), '레전드 도전 10문제 (배운 한자에서만)');
+  lp.duo.tickets = 2;
+  let r = HW.recordLegend(L, 'hajun', { correct: 8, total: 10 }, HW.mulberry32(3), D('2026-12-10'));
+  const lc = r.card && HW.CARD_MAP[r.card.id];
+  ok(r.ok && r.win && lc && lc.owner === 'duo' && lc.rarity === 'legend' && lp.cards[lc.id], '8/10 이상 → 듀오 레전드 카드');
+  ok(lp.duo.tickets === 1 && lp.duo.used === 1 && lp.duo.wins === 1, '도전권 1장 사용 기록');
+  const co = lp.coins;
+  r = HW.recordLegend(L, 'hajun', { correct: 7, total: 10 }, HW.mulberry32(4), D('2026-12-10'));
+  ok(r.ok && !r.win && r.coins === 5 && lp.coins === co + 5 && lp.duo.tickets === 0, '7개 이하 → 위로 5코인, 도전권 소모');
+  /* 동기화 병합: 프로필별로 보관되어 서로 덮어쓰지 않음 */
+  const A = HW.createDefaultData(), B = HW.createDefaultData();
+  A.profiles.hajun.duo.tickets = 2; A.profiles.hajun.duo.weeks = [W]; A.profiles.hajun.updatedAt = 10;
+  B.profiles.hagun.duo.tickets = 1; B.profiles.hagun.duo.weeks = [W]; B.profiles.hagun.updatedAt = 20;
+  const M = HW.mergeData(A, B);
+  ok(M.profiles.hajun.duo.tickets === 2 && M.profiles.hagun.duo.tickets === 1, '병합 후 형제 도전권 모두 보존');
+  eq(J(HW.mergeData(B, A)), J(M), '병합 순서 무관');
+  const nd = HW.normalizeData({ profiles: { hajun: { duo: { weeks: ['x', W, W], tickets: 99, used: -1, wins: 'a' } } } });
+  eq(J(nd.profiles.hajun.duo), J({ weeks: [W], tickets: 3, used: 0, wins: 0 }), '도전권 데이터 정리');
+  eq(J(HW.normalizeData(J(d))), J(d), '게이지·도전권 JSON 왕복 보존');
+}
+
+/* ------------------------------------------------------------------ */
+section('26. 동기부여 ⑤ 칭호 (실제 기록 조건)');
+{
+  eq(HW.TITLES.map(t => t.name).join(), '꾸준왕,정확왕,스피드왕,한자 박사,수집왕,협동왕,메달왕', '칭호 7종');
+  const d = HW.createDefaultData(), p = d.profiles.hajun;
+  eq(HW.titleOf(p), null, '처음엔 칭호 없음');
+  p.stats.quizTotal = 50; p.stats.quizCorrect = 44;
+  eq(HW.refreshTitles(p).length, 0, '정답률 88% → 정확왕 아님');
+  p.stats.quizCorrect = 45;
+  eq(HW.refreshTitles(p).join(), 'accurate', '50문제·90% → 정확왕');
+  p.stats.quizTotal = 49; p.stats.quizCorrect = 49;
+  const p2 = HW.createDefaultData().profiles.hagun; p2.stats.quizTotal = 49; p2.stats.quizCorrect = 49;
+  eq(HW.refreshTitles(p2).length, 0, '49문제는 아직 (문제 수 조건)');
+  ok(p.titles.includes('accurate'), '한 번 얻은 칭호는 유지');
+  p.speed['g8-u1'] = { best: 41000, runs: 1, perfect: 1 };
+  ok(!HW.refreshTitles(p).includes('speed'), '스피드런 41초 → 스피드왕 아님');
+  p.speed['g8-u2'] = { best: 40000, runs: 1, perfect: 1 };
+  ok(HW.refreshTitles(p).includes('speed'), '100% 기록 40초 → 스피드왕');
+  p.bestStreak = 6; ok(!HW.refreshTitles(p).includes('steady'), '최고 연속 6일 → 꾸준왕 아님');
+  p.bestStreak = 7; ok(HW.refreshTitles(p).includes('steady'), '최고 연속 7일 → 꾸준왕');
+  HW.GRADE_MAP.g8.chars.slice(0, 49).forEach(c => { p.learned[c] = '2026-12-01'; });
+  ok(!HW.refreshTitles(p).includes('scholar'), '49자 → 한자 박사 아님');
+  p.learned[HW.GRADE_MAP.g8.chars[49]] = '2026-12-01';
+  ok(HW.refreshTitles(p).includes('scholar'), '50자 → 한자 박사');
+  HW.CARDS.slice(0, 33).forEach(c => { p.cards[c.id] = { n: 1, at: 0, isNew: false }; });
+  ok(!HW.refreshTitles(p).includes('collector'), '카드 33장 → 수집왕 아님');
+  p.cards[HW.CARDS[33].id] = { n: 1, at: 0, isNew: false };
+  ok(HW.refreshTitles(p).includes('collector'), '카드 34장 → 수집왕');
+  p.stats.coopWins = 5; ok(HW.refreshTitles(p).includes('buddy'), '협동 5번 → 협동왕');
+  p.medals.leagueGold = 2; p.medals.contestGold = 0; ok(!HW.refreshTitles(p).includes('champion'), '금메달 2개 → 메달왕 아님');
+  p.medals.contestGold = 1;
+  ok(HW.setTitle(d, 'hajun', '', D('2026-12-10')) && p.titles.includes('champion'), '금 3개 → 기록이 바뀔 때(touch) 메달왕 자동 확인');
+  eq(p.titles.join(), HW.TITLES.map(t => t.id).join(), '칭호 목록은 정해진 순서');
+  eq(HW.titleOf(p).name, '꾸준왕', '대표 칭호 자동 = 목록 첫 칭호');
+  ok(HW.setTitle(d, 'hajun', 'speed', D('2026-12-10')) && HW.titleOf(p).name === '스피드왕', '대표 칭호 고르기');
+  const q = d.profiles.hagun;
+  ok(!HW.setTitle(d, 'hagun', 'speed') && !HW.setTitle(d, 'hagun', 'nope') && q.title === '', '없는/안 얻은 칭호는 고를 수 없음');
+  const nd = HW.normalizeData({ profiles: { hajun: { titles: ['nope', 'speed', 'steady', 'speed'], title: 'accurate' } } });
+  ok(nd.profiles.hajun.titles.join() === 'steady,speed' && nd.profiles.hajun.title === '', '칭호 정리 (모르는 칭호·중복 제거, 안 가진 대표 칭호 해제)');
+  eq(J(HW.normalizeData(J(d))), J(d), '칭호 JSON 왕복 보존');
+}
+
+/* ------------------------------------------------------------------ */
+section('27. 동기부여 ⑥ 부모 응원 스탬프 (엄마/아빠 구분)');
+{
+  ok(HW.cheerKind('엄마') === 'mom' && HW.cheerKind('아빠') === 'dad' && HW.cheerKind('부모님') === 'parent' && HW.cheerKind(null) === 'parent', '보낸 사람 → 엄마/아빠 도장 색');
+  const d = HW.createDefaultData();
+  HW.sendCheer(d, 'hajun', '최고!', 10, '아빠', D('2026-12-10'));
+  ok(d.profiles.hajun.inbox[0].from === '아빠' && !d.profiles.hajun.inbox[0].read && HW.readInbox(d, 'hajun') === 1, '기존 응원 메시지·읽음 처리 유지');
+}
+
+/* ------------------------------------------------------------------ */
+section('28. 동기부여 ⑦ 일요일 주간 시상식 (보기 전용 · 중복 보상 없음)');
+{
+  ok(HW.isSunday('2026-12-27') && !HW.isSunday('2026-12-28') && HW.isSunday(D('2026-12-20')), '일요일 판별 (문자열·Date)');
+  eq(HW.ceremonyWeek('2026-12-27'), '2026-12-21', '일요일 → 이번 주 시상식');
+  eq(HW.ceremonyWeek('2026-12-28'), '2026-12-21', '월요일 → 지난주 시상식');
+  eq(HW.ceremonyWeek('2026-12-24'), '2026-12-14', '평일 → 지난주 시상식');
+  const d = HW.createDefaultData(), W = '2026-12-21';
+  d.profiles.hajun.weeks[W] = { xp: 300, missions: 3, qc: 9, qt: 10 };
+  d.profiles.hagun.weeks[W] = { xp: 200, missions: 3, qc: 8, qt: 10 };
+  d.profiles.hajun.titles = ['steady'];
+  const before = J(d);
+  const c = HW.ceremony(d, null, '2026-12-27');
+  ok(c.week === W && c.live && c.sunday && !c.final, '일요일 시상식 = 진행 중인 이번 주');
+  const st = HW.leagueStanding(d, W);
+  ok(c.players.hajun.score === st.scores.hajun && c.players.hagun.score === st.scores.hagun && c.leader === st.leader, '시상식 점수 = 주간 리그 점수');
+  ok(c.players.hajun.medal === st.medals.hajun && c.together && c.players.hajun.title === '꾸준왕', '메달·함께상·대표 칭호');
+  ok(c.gauge.total === 300 + 60 + 200 + 60 && c.gauge.done === (c.gauge.total >= 600), '협동 게이지 결과');
+  eq(J(d), before, '시상식은 데이터를 바꾸지 않음 (보상 없음)');
+  eq(HW.leagueClaimable(d, 'hajun', D('2026-12-27')).length, 0, '일요일엔 아직 리그 메달 수령 불가 (주가 안 끝남)');
+  const c2 = HW.ceremony(d, null, '2026-12-28');
+  ok(c2.week === W && c2.final && !c2.live && !c2.players.hajun.claimed, '월요일엔 지난주 결과로 확정');
+  const r = HW.claimLeague(d, 'hajun', D('2026-12-28'));
+  ok(r.ok && HW.ceremony(d, W, '2026-12-28').players.hajun.claimed, '리그 메달 수령 후 시상식에 "받음" 표시');
+  ok(!HW.claimLeague(d, 'hajun', D('2026-12-29')).ok, '시상식을 다시 봐도 메달 보상은 한 번뿐');
+  ok(HW.ceremony(d, '2026-12-14', '2026-12-28').empty, '기록 없는 주 = 빈 시상식');
+  eq(HW.ceremony(d, '2026-12-23', '2026-12-28').week, '2026-12-21', '주 안의 아무 날짜를 줘도 그 주 월요일 기준');
+}
+
+/* ------------------------------------------------------------------ */
+section('29. 급수 지도 = 모험 길 (진행률 · 잠금 · 깃발 · 왕관 · 텐트)');
+{
+  const L = HW.mapLayout(13);
+  ok(L.pts.length === 13 && L.h === 140 + 12 * 120 && L.pts.every(p => p.x >= 0 && p.x <= L.w && p.y > 0 && p.y < L.h), '길 좌표 13개, 지도 안');
+  ok(new Set(L.pts.slice(0, 4).map(p => p.x)).size === 3 && /^M180 70( C[\d. ]+){12}$/.test(L.path), '구불구불한 곡선 길 (가운데→오른쪽→가운데→왼쪽)');
+  eq(L.tents.length, 4, '3칸마다 텐트 쉼터 4곳');
+  const d = HW.createDefaultData(), p = d.profiles.hajun, g8 = HW.GRADE_MAP.g8.chars, g72 = HW.GRADE_MAP.g7_2.chars;
+  let nodes = HW.mapNodes(p);
+  eq(nodes.map(n => n.state).join(), 'current,locked,locked,' + Array(10).fill('roadmap').join(), '처음: 8급 현재, 7급Ⅱ·7급 잠김, 나머지 로드맵');
+  ok(nodes[0].here && nodes.filter(n => n.here).length === 1, '현재 위치는 한 곳');
+  ok(nodes[1].need === 40 && nodes[1].needTotal === 40 && nodes[1].prevName === '8급', '잠긴 7급Ⅱ: 8급 40자 필요 (기존 80% 규칙)');
+  ok(HW.mapLockMsg(nodes[1]).includes('40자') && HW.mapLockMsg(nodes[1]).includes('잠겨') && HW.mapLockMsg(nodes[0]) === '', '잠김 안내 문구');
+  ok(HW.mapLockMsg(nodes[5]).includes('로드맵'), '로드맵 급수 안내');
+  let mp = HW.mapProgress(p);
+  ok(mp.done === 0 && mp.total === 3 && mp.roadmap === 13 && mp.pct === 0 && mp.chars === 150, '진행률 0/3, 0%');
+  g8.slice(0, 39).forEach(c => { p.learned[c] = '2026-12-01'; });
+  nodes = HW.mapNodes(p);
+  ok(nodes[1].state === 'locked' && nodes[1].need === 1, '39자: 아직 잠김, 1자 남음');
+  ok(nodes[1].state === 'locked' === !HW.gradeUnlocked(p, 'g7_2'), '지도 잠금 = gradeUnlocked (해금 로직 공유)');
+  p.learned[g8[39]] = '2026-12-01';
+  nodes = HW.mapNodes(p);
+  ok(nodes[0].state === 'current' && nodes[1].state === 'open' && nodes[2].state === 'locked', '40자: 7급Ⅱ 열림 (현재는 여전히 8급)');
+  g8.forEach(c => { p.learned[c] = '2026-12-01'; }); g72.slice(0, 10).forEach(c => { p.learned[c] = '2026-12-02'; });
+  nodes = HW.mapNodes(p); mp = HW.mapProgress(p);
+  ok(nodes[0].state === 'done' && nodes[1].state === 'current' && nodes[1].here && nodes[1].pct === 20, '8급 완료(왕관) → 7급Ⅱ 현재 20%');
+  ok(mp.done === 1 && mp.learned === 60 && mp.pct === 40, '진행률: 완료 급수 1/3, 60/150자 = 40%');
+  const art = HW.mapArtSVG(nodes);
+  ok(art.startsWith('<svg') && art.endsWith('</svg>') && !/NaN|undefined|<image|href=/.test(art), '지도 SVG 정상 (외부 그림 없음)');
+  eq((art.match(/class="flag /g) || []).length, 13, '노드마다 깃발 13개');
+  eq((art.match(/class="crown"/g) || []).length, 1, '완료한 급수에만 왕관 (1개)');
+  eq((art.match(/class="tent"/g) || []).length, 4, '텐트 쉼터 4곳');
+  ok(art.includes('class="flag done"') && art.includes('class="flag current"') && art.includes('class="flag locked"') && art.includes('class="flag roadmap"'), '깃발 색이 상태별로 다름');
+  HW.HANJA_ORDER.forEach(c => { p.learned[c] = '2026-12-03'; });
+  nodes = HW.mapNodes(p); mp = HW.mapProgress(p);
+  ok(mp.done === 3 && mp.pct === 100 && nodes.slice(0, 3).every(n => n.state === 'done') && nodes[2].here, '150자 모두: 3/3, 100%, 마지막 급수에 현재 위치');
+  eq((HW.mapArtSVG(nodes).match(/class="crown"/g) || []).length, 3, '왕관 3개');
+}
+
+/* ------------------------------------------------------------------ */
+section('30. 새 기능 모두 사용 후 JSON 왕복 / 병합');
+{
+  const d = HW.createDefaultData(), day = D('2026-12-07');
+  HW.missionStatus(d, 'hajun', day).chars.forEach(c => HW.learnChar(d, 'hajun', c, day));
+  HW.recordQuiz(d, 'hajun', { correct: 5, total: 5 }, day); HW.recordWrite(d, 'hajun', '一', 2, day); HW.recordWrite(d, 'hajun', '二', 2, day);
+  HW.openChest(d, 'hajun', HW.mulberry32(5), day);
+  d.profiles.hajun.weeks['2026-12-07'].xp = 700; HW.claimDuoTicket(d, 'hajun', day);
+  d.profiles.hajun.freezes = 1; d.profiles.hajun.freezeDays = ['2026-12-05'];
+  d.profiles.hajun.bestStreak = 9; HW.refreshTitles(d.profiles.hajun);
+  ok(HW.setTitle(d, 'hajun', 'steady', day), '대표 칭호 설정');
+  const json = J(d);
+  ok(json.includes('"chests"') && json.includes('"duo"') && json.includes('"titles":["steady"]'), '새 필드가 공유 데이터에 들어감');
+  eq(J(HW.normalizeData(json)), json, '보물상자·도전권·칭호·보호권 JSON 왕복 보존');
+  eq(J(HW.mergeData(d, HW.createDefaultData())), json, '빈 기기와 병합해도 보존');
+  ok(!json.includes('token'), '토큰 필드 없음');
+}
+
+/* ------------------------------------------------------------------ */
 section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
 {
   const els = {}, listeners = {};
@@ -841,6 +1156,11 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
   click('pick-profile', 'hajun');
   ok(app().includes('형제 대결 보드') && app().includes('협동 보스전'), '홈: 형제 대결 보드 + 보스전');
   ok(app().includes('오늘 미션') && app().includes('카드 수집률') && app().includes('이번 주 리그'), '홈: 미션/수집률/주간 리그 비교');
+  ok(app().includes('나의 모험 기록') && app().includes('0일</b> 연속 공부') && app().includes('보호권 0/2'), '홈: 🔥 연속 일수 + 🧊 보호권');
+  ok(app().includes('새싹 견습생') && app().includes('다음 진화 「초록빛 수련생」까지 <b>2레벨</b>'), '홈: 진화 단계 + 다음 진화까지 남은 레벨');
+  ok(app().includes('보물상자') && app().includes('다 끝내면 상자가 나타나요') && !app().includes('data-act="chest-open"'), '홈: 미션 전 보물상자 잠김');
+  ok(app().includes('형제 협동 게이지') && app().includes('듀오 레전드 도전권 0장') && app().includes('role="progressbar" aria-label="형제 협동 게이지"'), '홈: 협동 게이지 + 도전권');
+  ok(app().includes('data-arg="award"') && app().includes('시상식'), '홈: 주간 시상식 바로가기');
   click('nav', 'learn');
   ok(app().includes('오늘 미션') && app().includes('一') && app().includes('5분 학습'), '학습: 오늘 미션 + 5분 학습 탭');
   click('study', '一', { list: 'mission' });
@@ -868,6 +1188,15 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
   ok(app().includes('쓰기 연습') && app().includes('padInk') && app().includes('획순 보기'), '쓰기 화면 + 획순 보기');
   click('stroke-mode'); ok(app().includes('획순 연습 중'), '획순 연습 모드 (한 획마다 채점)');
   click('nav', 'map'); ok(app().includes('급수 지도') && app().includes('1급') && app().includes('로드맵') && app().includes('7급Ⅱ') && app().includes('국어'), '급수 지도 + 과목 모듈');
+  ok(app().includes('class="adv-map"') && app().includes('class="map-art"') && (app().match(/class="mstop /g) || []).length === 13, '모험 지도: SVG 길 + 급수 노드 13개');
+  ok(app().includes('완료 급수 0/3') && app().includes('aria-valuenow="3"') && app().includes('4/150자'), '모험 지도: 상단 전체 진행률 (4/150자 = 3%)');
+  ok(app().includes('mstop current here') && app().includes('aria-current="step"') && app().includes('class="map-me"'), '모험 지도: 현재 위치 강조 + 캐릭터');
+  ok(/class="mstop locked"[^>]*data-arg="g7_2"[^>]*aria-label="7급Ⅱ · 잠김 · 0\/50자 · 8급 40자 배우면 열림"/.test(app()), '잠긴 급수: 흐림 클래스 + 잠김 aria-label');
+  ok(app().includes('class="tent"') && app().includes('class="flag done"') === false && app().includes('class="flag current"'), '모험 지도: 깃발 + 텐트 쉼터');
+  click('map-node', 'g7_2'); ok(app().includes('class="adv-map"'), '잠긴 급수 클릭 → 지도에 머무름 (안내만)');
+  click('map-node', 'g5'); ok(app().includes('class="adv-map"'), '로드맵 급수 클릭 → 지도에 머무름');
+  click('map-node', 'g8'); ok(app().includes('8급 한자 50자'), '열린 급수 클릭 → 급수별 한자로 이동');
+  click('nav', 'map');
   click('nav', 'cards'); ok(app().includes('카드팩 상점'), '카드북: 상점');
   const sd = saved(); sd.profiles.hajun.coins = 500; store[KEY] = JSON.stringify(sd);
   click('recovery-retry'); click('nav', 'cards');
@@ -999,9 +1328,55 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     ok(app().includes('최근 보낸 응원'), '보낸 응원 목록');
     click('profile', 'hajun'); click('nav', 'home');
     ok(app().includes('응원 메시지가 왔어요') && app().includes('멋지게'), '아이 홈에 응원 메시지');
+    ok(app().includes('class="stamp mom"') && app().includes('참 잘했어요') && app().includes('👩 엄마') && app().includes('+10코인'), '응원 = 큰 도장 (엄마 분홍 도장 + 보너스 코인)');
     click('inbox-read');
     ok(!app().includes('응원 메시지가 왔어요') && saved().profiles.hajun.inbox[0].read, '응원 읽음 처리');
+    ok(!app().includes('class="stamp '), '읽은 뒤 도장 사라짐');
     ok(!rec(), '복구 화면이 뜨지 않음 (대결·부모 흐름) ' + (rec() || ''));
+
+    /* ---- 동기부여: 아빠 도장 · 보물상자 · 협동 게이지 · 레전드 도전 · 시상식 · 칭호/진화 ---- */
+    const s3 = saved(), wk = HW.weekKey(new Date()), hj3 = s3.profiles.hajun;
+    hj3.daily.day = today; hj3.daily.missionClaimed = true;
+    ['hajun', 'hagun'].forEach(pid => { s3.profiles[pid].weeks[wk] = { xp: 340, missions: 3, qc: 8, qt: 10 }; });   /* (340 + 3×20) × 2 = 800 */
+    hj3.bestStreak = 7; hj3.freezes = 1;
+    hj3.inbox.push({ id: 'mdad', from: '아빠', msg: '아빠도 응원해!', coins: 0, at: Date.now(), read: false });
+    store[KEY] = JSON.stringify(s3);
+    click('recovery-retry'); click('profile', 'hagun'); click('profile', 'hajun'); click('nav', 'home');
+    ok(app().includes('class="stamp dad"') && app().includes('👨 아빠'), '아빠 응원은 파란 도장');
+    ok(app().includes('data-act="chest-open"') && app().includes('보물상자가 나타났어요'), '미션 완료 → 보물상자 등장');
+    const coinsB = saved().profiles.hajun.coins;
+    click('chest-open');
+    const ch = saved().profiles.hajun.chests[today];
+    ok(ch && HW.CHEST_ORDER.includes(ch.r) && app().includes('오늘 보물상자') && !app().includes('data-act="chest-open"'), '보물상자 열기 → 오늘 기록 + 다시 열기 버튼 없음');
+    click('chest-open');
+    ok(J(saved().profiles.hajun.chests[today]) === J(ch) && saved().profiles.hajun.coins >= coinsB, '같은 날 두 번 열어도 보상 한 번');
+    ok(app().includes('800 / 600 (100%)') && app().includes('data-act="duo-claim"'), '협동 게이지 100% → 도전권 받기 버튼');
+    click('duo-claim');
+    ok(saved().profiles.hajun.duo.tickets === 1 && app().includes('듀오 레전드 도전권 1장') && app().includes('data-act="legend-start"'), '도전권 받기 → 1장 보관');
+    click('duo-claim'); eq(saved().profiles.hajun.duo.tickets, 1, '도전권 중복 수령 없음');
+    ok(app().includes('꾸준왕') && app().includes('title-chip'), '홈: 대표 칭호 표시 (최고 연속 7일 → 꾸준왕)');
+    click('legend-start');
+    ok(app().includes('듀오 레전드 도전') && app().includes('모르겠어요'), '레전드 도전 풀이 화면');
+    playThrough('레전드 도전');
+    const dj = saved().profiles.hajun.duo;
+    ok(dj.tickets === 0 && dj.used === 1 && app().includes('남은 도전권 0장'), '레전드 도전 끝 → 도전권 1장 사용');
+    click('run-exit');
+    click('arena-tab', 'coop'); ok(app().includes('형제 협동 게이지') && app().includes('레전드 도전 시작') && /data-act="legend-start" disabled/.test(app()), '협동 탭: 게이지 + 도전권 없으면 도전 버튼 잠김');
+    click('arena-tab', 'award');
+    ok(app().includes('podium') && app().includes('시상식') && app().includes('형제 협동 게이지') && app().includes('함께상'), '주간 시상식 화면 (메달·게이지·함께상)');
+    ok(app().includes(HW.isSunday(new Date()) ? '일요일 주간 시상식' : '지난주 시상식'), '오늘 요일에 맞는 시상식 (일요일=이번 주, 평일=지난주)');
+    click('award-week', 'this'); ok(app().includes(wk) && app().includes('800 / 600'), '시상식: 이번 주 보기 (게이지 결과)');
+    click('award-week', 'last'); ok(app().includes('📜 지난주 시상식'), '시상식: 지난주 다시 보기');
+    click('award-week', 'auto');
+    click('nav', 'settings');
+    ok(app().includes('🏷️ 칭호') && app().includes('자동 (처음 얻은 칭호)') && app().includes('data-act="title-set" data-arg="speed" disabled'), '설정: 칭호 목록 (안 얻은 칭호 잠김)');
+    click('title-set', 'steady'); eq(saved().profiles.hajun.title, 'steady', '대표 칭호 선택 저장');
+    ok(app().includes('레벨업 진화') && (app().match(/class="evo-step/g) || []).length === HW.EVOLUTIONS.length, '설정: 진화 단계 5개');
+    click('nav', 'map'); ok(app().includes('class="adv-map"'), '지도 다시 열기');
+    click('profile', 'parent');
+    ok(app().includes('보호권') && app().includes('진화 단계') && app().includes('칭호'), '부모 보기: 보호권·칭호·진화');
+    click('profile', 'hajun');
+    ok(!rec(), '복구 화면이 뜨지 않음 (동기부여 흐름) ' + (rec() || ''));
     finish();
   }).catch(e => { ok(false, 'UI 흐름 오류: ' + e.message); finish(); });
 }

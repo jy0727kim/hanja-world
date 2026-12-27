@@ -401,6 +401,82 @@ table.tbl td,table.tbl th{padding:6px 4px;border-bottom:1px solid var(--line);te
 .costumes button svg{width:60px;height:60px}
 .costumes button.on{border-color:#f59e0b}
 @media (max-width:520px){nav.bottom .in.six button{font-size:.66rem}}
+/* ---------- 모험 지도 (구불구불한 길 + 깃발 + 텐트) ---------- */
+.map-progress{background:linear-gradient(135deg,#fef3c7,#fff7ed);border:2px solid #fde68a;border-radius:16px;padding:10px 14px;margin:8px 0}
+.map-progress .bar{margin:6px 0 4px}
+.small{font-size:.8rem}
+.map-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.78rem;color:var(--muted);margin:8px 0}
+.map-detail{background:#fff;border:2px solid #fbbf24;border-radius:14px;padding:8px 12px;margin-bottom:8px}
+.adv-map{position:relative;width:100%;max-width:460px;margin:0 auto;background:radial-gradient(circle at 20% 10%,#dcfce7 0 18%,transparent 19%),radial-gradient(circle at 85% 55%,#dcfce7 0 14%,transparent 15%),linear-gradient(180deg,#ecfccb,#fef9c3 55%,#e0f2fe);border-radius:22px;border:3px solid #d9f99d;overflow:hidden}
+.adv-map .map-art{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mstop{position:absolute;width:19%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-weight:900;font-size:clamp(.66rem,2.9vw,.95rem);border:4px solid #fff;box-shadow:var(--shadow);z-index:2;padding:0}
+.mstop small{font-size:.72em;font-weight:800;opacity:.9}
+.mstop.done{background:conic-gradient(#facc15 100%,#fde68a 0);color:#713f12}
+.mstop.current,.mstop.open{background:conic-gradient(#f97316 var(--p),#fed7aa 0);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.mstop.open{background:conic-gradient(#22c55e var(--p),#bbf7d0 0)}
+.mstop.locked,.mstop.roadmap{background:repeating-linear-gradient(45deg,#e5e7eb 0 6px,#f3f4f6 6px 12px);color:#6b7280;opacity:.6;filter:grayscale(1)}
+.mstop.roadmap{opacity:.45}
+.mstop.here{box-shadow:0 0 0 0 rgba(249,115,22,.6),var(--shadow);animation:mapPulse 1.6s infinite;border-color:#fff7ed}
+.mstop:focus-visible{outline:4px solid #2563eb;outline-offset:2px}
+@keyframes mapPulse{70%{box-shadow:0 0 0 16px rgba(249,115,22,0),var(--shadow)}100%{box-shadow:0 0 0 0 rgba(249,115,22,0),var(--shadow)}}
+.map-me{position:absolute;width:13%;transform:translate(-50%,-62%);z-index:3;pointer-events:none;animation:float 2.4s ease-in-out infinite;text-align:center}
+.map-me svg{width:100%;height:auto;display:block;border:3px solid #fff;border-radius:50%;box-shadow:var(--shadow)}
+.map-me span{display:inline-block;margin-top:-6px;background:#f97316;color:#fff;font-size:.62rem;font-weight:900;border-radius:8px;padding:0 6px}
+/* ---------- 홈 동기부여 ---------- */
+.motiv .mot-grid{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:640px){.motiv .mot-grid{grid-template-columns:1fr 1fr}}
+.mot{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 12px}
+.mot .num{font-size:1.5rem}
+.mot.streak{border-color:#fdba74;background:linear-gradient(135deg,#fff7ed,#fff)}
+.mot.streak .flame{font-size:2.6rem;animation:pop .9s ease-in-out infinite alternate;transform-origin:50% 90%}
+.mot.streak.cold .flame{filter:grayscale(1);opacity:.5;animation:none}
+.mot .freeze{font-size:.8rem;font-weight:800;color:#0369a1}
+.mot .ice{opacity:.25}.mot .ice.on{opacity:1}
+.mot.evo .mini-av{width:58px;flex:none}
+.mot.evo .bar{margin-top:4px}
+.mot.chest .chest-ico{font-size:2.4rem}
+.mot.chest .chest-ico.locked{filter:grayscale(1);opacity:.45}
+.mot.chest.ready{border-color:#f59e0b;background:linear-gradient(135deg,#fef3c7,#fff)}
+.mot.chest.ready .chest-ico{animation:shake 1.2s infinite}
+.mot.duo{grid-column:1/-1}
+.duo-gauge{display:flex;height:16px;border-radius:999px;background:#e5e7eb;overflow:hidden;margin:6px 0 2px}
+.duo-gauge i{display:block;height:100%}
+.ticket{display:inline-block;background:linear-gradient(135deg,#fde68a,#fbbf24);border-radius:10px;padding:2px 10px;font-weight:900;font-size:.85rem;border:2px dashed #b45309}
+.title-chip{display:inline-block;background:#ede9fe;color:#5b21b6;border-radius:999px;padding:1px 10px;font-size:.75rem;font-weight:900;margin:2px 0}
+.award-banner{display:block;width:100%;text-align:left;border-radius:14px;padding:10px 14px;margin-bottom:10px;font-weight:800;background:linear-gradient(135deg,#fde68a,#f9a8d4);box-shadow:var(--shadow)}
+.award-banner.soft{background:#fff7ed;box-shadow:none;border:2px dashed #fdba74;font-size:.88rem}
+/* 부모 응원 도장 */
+.stamps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:10px}
+.stamp{text-align:center}
+.stamp .ring{width:min(170px,44vw);aspect-ratio:1/1;margin:0 auto 6px;border-radius:50%;border:6px double currentColor;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-10deg);background:radial-gradient(circle,#fff 55%,rgba(255,255,255,.6));animation:stampIn .5s cubic-bezier(.2,1.6,.4,1) both}
+.stamp .ring .who{font-weight:900;font-size:1rem}
+.stamp .ring .big{font-weight:900;font-size:1.55rem;line-height:1.15;font-family:var(--hanja-font)}
+.stamp.mom{color:#db2777}.stamp.dad{color:#2563eb}.stamp.parent{color:#16a34a}
+.stamp .cheer-msg{color:var(--ink)}
+@keyframes stampIn{from{transform:scale(2.2) rotate(-25deg);opacity:0}}
+/* 설정: 진화 · 칭호 */
+.evo-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.evo-step{text-align:center;background:#fff;border:2px solid var(--line);border-radius:14px;padding:6px;font-size:.78rem;display:flex;flex-direction:column;gap:2px}
+.evo-step svg{width:64px;margin:0 auto}
+.evo-step.on{border-color:#f59e0b;background:#fffbeb}
+.evo-step.off svg{filter:grayscale(.8);opacity:.6}
+.title-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.title-list button{text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column}
+.title-list button.on{border-color:#7c3aed;background:#f5f3ff}
+.title-list button.off{opacity:.5}
+.title-list small{font-size:.72rem;color:var(--muted)}
+/* 주간 시상식 */
+.award .confetti{text-align:center;font-size:1.4rem;letter-spacing:.3em}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:8px 0 12px}
+.podium-col{flex:1;max-width:220px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.podium-col .av{width:72px}
+.podium-col.first .av{width:88px}
+.podium-col .medal-big{font-size:2.4rem;line-height:1}
+.podium-col .step{width:100%;border-radius:12px 12px 0 0;display:grid;place-items:center;font-weight:900;font-size:1.4rem;color:#fff;margin-top:6px}
+.podium-col.hajun .step{background:var(--hajun)}.podium-col.hagun .step{background:var(--hagun)}
+.award-rows{display:grid;gap:8px}
+.award-row{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 12px}
+@media (max-width:420px){.podium{gap:8px}.podium-col .av{width:56px}.podium-col.first .av{width:66px}.stamp .ring .big{font-size:1.25rem}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -817,7 +893,15 @@ var ECON = {
   /* 협동 퀴즈 */
   coopQuestions: 10, coopHP: 70, coopDamage: 10, coopWinCoins: 10,
   /* 부모 응원 / 급수 열림 */
-  cheerMax: 50, unlockPct: 0.8
+  cheerMax: 50, unlockPct: 0.8,
+  /* 연속 보호권: 연속 7일째마다 1개, 최대 2개, 놓친 날 하루마다 1개 자동 사용 */
+  freezeEvery: 7, freezeMax: 2,
+  /* 미션 보물상자 (하루 1번) — 보상 범위 */
+  chestCoins: [10, 25], chestXP: [30, 60], chestPieces: [1, 2],
+  /* 형제 협동 주간 게이지 / 듀오 레전드 도전 */
+  duoGoal: 600, duoTicketMax: 3, legendQuestions: 10, legendPass: 8, legendFailCoins: 5,
+  /* 스피드왕 기준 (스피드런 100% 기록) */
+  speedTitleMs: 40000
 };
 var RARITIES = [
   { id: 'common', name: '일반', weight: 60, dup: 3, stars: 1 },
@@ -984,7 +1068,8 @@ var UNITS = (function () {
 var UNIT_MAP = {}; UNITS.forEach(function (u) { UNIT_MAP[u.id] = u; });
 
 /* ---------- 데이터 ---------- */
-function emptyDaily(day) { return { day: day || '', missionChars: [], studied: [], quizRounds: 0, writes: 0, missionClaimed: false, quizCoins: 0, writeCoins: 0, streakBonus: 0, gameCoins: 0, speedCoins: 0, coopWin: false }; }
+function emptyDaily(day) { return { day: day || '', missionChars: [], studied: [], quizRounds: 0, writes: 0, missionClaimed: false, quizCoins: 0, writeCoins: 0, streakBonus: 0, gameCoins: 0, speedCoins: 0, coopWin: false, freezeUsed: 0, freezeGot: 0 }; }
+function defaultDuo() { return { weeks: [], tickets: 0, used: 0, wins: 0 }; }
 function defaultMedals() { return { leagueGold: 0, leagueSilver: 0, together: 0, contestGold: 0, contestSilver: 0, pieces: 0, trophies: 0 }; }
 var BEST_KEYS = ['fishing', 'memory', 'timeattack', 'duel', 'week'];
 var WEEKS_KEEP = 10, DUELS_KEEP = 21, CONTESTS_KEEP = 20, INBOX_KEEP = 20;
@@ -994,6 +1079,8 @@ function defaultProfile(pid) {
     stats: { quizRounds: 0, quizCorrect: 0, quizTotal: 0, writes: 0, packs: 0, dupCoins: 0, coinsEarned: 0, games: 0, coopWins: 0 },
     srs: {}, weeks: {}, best: {}, speed: {}, duels: {}, contests: {}, medals: defaultMedals(), leagueClaimed: [], inbox: [],
     costume: 'basic', art: {},
+    /* 동기부여: 연속 보호권 · 보물상자 · 칭호 · 듀오 도전권 (구버전 데이터에 없으면 이 기본값) */
+    freezes: 0, freezeDays: [], chests: {}, titles: [], title: '', duo: defaultDuo(),
     updatedAt: 0 };
 }
 function createDefaultData() {
@@ -1022,6 +1109,7 @@ function normalizeProfile(pid, src) {
     p.daily.missionChars = Array.isArray(d.missionChars) ? d.missionChars.filter(function (c) { return HANJA_MAP[c]; }).slice(0, ECON.missionNew) : [];
     p.daily.studied = Array.isArray(d.studied) ? d.studied.filter(function (c, i, a) { return HANJA_MAP[c] && a.indexOf(c) === i; }) : [];
     ['quizRounds', 'writes', 'quizCoins', 'writeCoins', 'streakBonus', 'gameCoins', 'speedCoins'].forEach(function (k) { p.daily[k] = nonNegInt(d[k]); });
+    p.daily.freezeUsed = nonNegInt(d.freezeUsed, ECON.freezeMax); p.daily.freezeGot = nonNegInt(d.freezeGot, 1);
     p.daily.missionClaimed = !!d.missionClaimed;
     p.daily.coopWin = !!d.coopWin;
   }
@@ -1064,6 +1152,21 @@ function normalizeProfile(pid, src) {
   p.costume = COSTUME_MAP[src.costume] ? src.costume : 'basic';
   var art = obj(src.art);
   Object.keys(art).forEach(function (k) { if (ALL_CARD_MAP[k] && isArtUrl(art[k])) p.art[k] = art[k]; });
+  /* 동기부여 필드 정리 */
+  p.freezes = nonNegInt(src.freezes, ECON.freezeMax);
+  if (Array.isArray(src.freezeDays)) p.freezeDays = src.freezeDays.filter(function (k, i, a) { return isDay(k) && a.indexOf(k) === i; }).sort().slice(-FREEZE_DAYS_KEEP);
+  var chests = obj(src.chests);
+  Object.keys(chests).sort().slice(-CHESTS_KEEP).forEach(function (k) {
+    var c = chests[k]; if (!isDay(k) || !c || typeof c !== 'object' || !CHEST_KINDS[c.r]) return;
+    var o = { r: c.r, n: nonNegInt(c.n, CHEST_KINDS[c.r].cap) };
+    if (c.r === 'card' && typeof c.id === 'string' && ALL_CARD_MAP[c.id]) o.id = c.id;
+    p.chests[k] = o;
+  });
+  if (Array.isArray(src.titles)) p.titles = TITLES.map(function (t) { return t.id; }).filter(function (id) { return src.titles.indexOf(id) >= 0; });
+  p.title = TITLE_MAP[src.title] && p.titles.indexOf(src.title) >= 0 ? src.title : '';
+  var duo = obj(src.duo);
+  p.duo = { weeks: Array.isArray(duo.weeks) ? duo.weeks.filter(function (w, i, a) { return isDay(w) && a.indexOf(w) === i; }).sort().slice(-30) : [],
+    tickets: nonNegInt(duo.tickets, ECON.duoTicketMax), used: nonNegInt(duo.used), wins: nonNegInt(duo.wins) };
   return p;
 }
 function normalizeData(raw) {
@@ -1081,6 +1184,7 @@ function getProfile(data, pid) {
 }
 function touch(data, p, now) {
   var t = (now || new Date()).getTime();
+  if (p.titles) refreshTitles(p);   /* 기록이 바뀔 때마다 칭호 조건 확인 (메달·카드 수령 등 activity 밖 변경 포함) */
   p.updatedAt = Math.max(t, p.updatedAt + 1);
   data.updatedAt = Math.max(data.updatedAt || 0, p.updatedAt);
 }
@@ -1118,10 +1222,29 @@ function rollDaily(p, now) {
   if (p.daily.day !== today) { p.daily = emptyDaily(today); p.daily.missionChars = pickMissionChars(p, today); }
   return p.daily;
 }
+/* 두 날짜 키 사이 일 수 (b - a). 시간대/서머타임 영향 없게 UTC 자정끼리 비교 */
+function daysBetween(a, b) {
+  if (!isDay(a) || !isDay(b)) return NaN;
+  var x = a.split('-').map(Number), y = b.split('-').map(Number);
+  return Math.round((Date.UTC(y[0], y[1] - 1, y[2]) - Date.UTC(x[0], x[1] - 1, x[2])) / 86400000);
+}
+/* 연속 일수 + 보호권(스트릭 프리즈)
+ *  - 어제 공부했으면 +1, 오늘 이미 했으면 그대로
+ *  - 하루 이상 놓쳤고, 놓친 날 수 ≤ 보유 보호권이면 놓친 날마다 1개씩 자동 사용 → 연속 유지(+1)
+ *  - 보호권이 모자라면 연속 1일로 다시 시작 (보호권은 쓰지 않고 그대로 남김)
+ *  - 연속 일수가 7의 배수가 되는 날 보호권 1개 (최대 2개) */
 function checkIn(p, now) {
   var today = dayKey(now);
   if (p.lastDay === today) return 0;
-  p.streak = (p.lastDay && p.lastDay === prevDayKey(today)) ? p.streak + 1 : 1;
+  var gap = p.lastDay ? daysBetween(p.lastDay, today) : NaN, missed = gap - 1;
+  p.daily.freezeUsed = 0; p.daily.freezeGot = 0;
+  if (gap === 1) p.streak = p.streak + 1;
+  else if (missed >= 1 && missed <= p.freezes && p.streak > 0) {
+    for (var i = 1; i <= missed; i++) p.freezeDays.push(addDays(p.lastDay, i));
+    p.freezeDays = p.freezeDays.filter(function (k, j, a) { return a.indexOf(k) === j; }).sort().slice(-FREEZE_DAYS_KEEP);
+    p.freezes -= missed; p.daily.freezeUsed = missed; p.streak = p.streak + 1;
+  } else p.streak = 1;
+  if (p.streak % ECON.freezeEvery === 0 && p.freezes < ECON.freezeMax) { p.freezes++; p.daily.freezeGot = 1; }
   p.bestStreak = Math.max(p.bestStreak, p.streak);
   p.lastDay = today;
   var bonus = Math.min(p.streak * ECON.streakPer, ECON.streakMax);
@@ -1164,11 +1287,13 @@ function activity(data, pid, now, fn) {
   var lvBefore = levelInfo(p.xp).level, xpBefore = p.xp;
   rollDaily(p, now);
   var ev = { streakBonus: checkIn(p, now) };
+  if (ev.streakBonus) { if (p.daily.freezeUsed) ev.freezeUsed = p.daily.freezeUsed; if (p.daily.freezeGot) ev.freezeGot = p.daily.freezeGot; }
   var r = fn(p, p.daily) || {};
   Object.keys(r).forEach(function (k) { ev[k] = r[k]; });
-  var m = tryCompleteMission(p); if (m) ev.mission = m;
+  var m = tryCompleteMission(p); if (m) { ev.mission = m; ev.chestReady = true; }
   var w = weekRec(p, p.daily.day); w.xp += Math.max(0, p.xp - xpBefore); if (m) w.missions++;
-  var lvAfter = levelInfo(p.xp).level; if (lvAfter > lvBefore) ev.levelUp = lvAfter;
+  levelEvents(p, lvBefore, ev);
+  var nt = refreshTitles(p); if (nt.length) ev.newTitles = nt;
   touch(data, p, now);
   return ev;
 }
@@ -1781,6 +1906,241 @@ function readInbox(data, pid, now) {
   return n;
 }
 
+/* =====================================================================
+   동기부여 7가지 + 모험 지도 (데이터 규칙은 REPORT.md 에도 정리)
+   ===================================================================== */
+var FREEZE_DAYS_KEEP = 10, CHESTS_KEEP = 14;
+
+/* ① 연속 불꽃 + 보호권 — 화면 표시용 요약 (데이터를 바꾸지 않음) */
+function streakInfo(p, now) {
+  var today = dayKey(now), gap = p.lastDay ? daysBetween(p.lastDay, today) : NaN, missed = gap - 1;
+  var studied = p.lastDay === today;
+  var alive = studied || gap === 1 || (missed >= 1 && missed <= p.freezes && p.streak > 0);
+  var s = alive ? p.streak : 0;
+  return { streak: s, best: p.bestStreak, alive: alive, studiedToday: studied,
+    willUse: !studied && alive && missed >= 1 ? missed : 0, broken: !!p.lastDay && !alive,
+    freezes: p.freezes, freezeMax: ECON.freezeMax, nextFreezeIn: ECON.freezeEvery - (s % ECON.freezeEvery),
+    freezeDays: p.freezeDays.slice() };
+}
+
+/* ② 레벨업 진화: 레벨 구간마다 목도리·빛검 색이 바뀜 (의상 COSTUMES 위에 덧그림 → 의상과 함께 씀) */
+var EVOLUTIONS = [
+  { id: 'sprout', name: '새싹 견습생', level: 1, saber: '#a3e635', scarf: '#86efac' },
+  { id: 'trainee', name: '초록빛 수련생', level: 3, saber: '#22c55e', scarf: '#15803d' },
+  { id: 'sky', name: '하늘빛 기사', level: 6, saber: '#38bdf8', scarf: '#0284c7', aura: true },
+  { id: 'violet', name: '보랏빛 수호자', level: 10, saber: '#c084fc', scarf: '#9333ea', aura: true },
+  { id: 'gold', name: '황금 한자 마스터', level: 15, saber: '#facc15', scarf: '#ca8a04', aura: true }
+];
+function evoIndex(level) { var i = 0; EVOLUTIONS.forEach(function (e, k) { if (level >= e.level) i = k; }); return i; }
+function evolutionInfo(xp) {
+  var lv = levelInfo(xp).level, i = evoIndex(lv), next = EVOLUTIONS[i + 1] || null;
+  return { index: i, stage: EVOLUTIONS[i], level: lv, next: next, levelsLeft: next ? next.level - lv : 0, max: !next };
+}
+function levelEvents(p, lvBefore, ev) {
+  var lvAfter = levelInfo(p.xp).level;
+  if (lvAfter > lvBefore) {
+    ev.levelUp = lvAfter;
+    var a = evoIndex(lvBefore), b = evoIndex(lvAfter);
+    if (b > a) ev.evolved = { index: b, name: EVOLUTIONS[b].name, level: EVOLUTIONS[b].level };
+  }
+  return ev;
+}
+
+/* ③ 미션 완료 보물상자 — 오늘 미션 보상을 받은 날 하루 1번. rng 주입 가능 (테스트는 시드 고정) */
+var CHEST_KINDS = {
+  coins: { name: '코인', icon: '🪙', weight: 50, cap: ECON.chestCoins[1] },
+  xp: { name: 'XP', icon: '⭐', weight: 25, cap: ECON.chestXP[1] },
+  piece: { name: '메달 조각', icon: '🧩', weight: 15, cap: ECON.chestPieces[1] },
+  card: { name: '카드', icon: '🃏', weight: 10, cap: RARITY_MAP.legend.dup }   /* n = 중복일 때 바뀐 코인 */
+};
+var CHEST_ORDER = ['coins', 'xp', 'piece', 'card'];
+function rollRange(rng, r) { return r[0] + Math.min(r[1] - r[0], Math.floor(rng() * (r[1] - r[0] + 1))); }
+function chestKind(rng) {
+  var tot = 0; CHEST_ORDER.forEach(function (k) { tot += CHEST_KINDS[k].weight; });
+  var x = rng() * tot;
+  for (var i = 0; i < CHEST_ORDER.length; i++) { x -= CHEST_KINDS[CHEST_ORDER[i]].weight; if (x < 0) return CHEST_ORDER[i]; }
+  return CHEST_ORDER[0];
+}
+function chestStatus(data, pid, now) {
+  var p = getProfile(data, pid), today = dayKey(now);
+  var done = p.daily.day === today && p.daily.missionClaimed, opened = p.chests[today] || null;
+  return { day: today, missionDone: done, opened: opened, ready: done && !opened };
+}
+function openChest(data, pid, rng, now) {
+  now = now || new Date(); rng = rng || Math.random;
+  var st = chestStatus(data, pid, now), p = getProfile(data, pid);
+  if (!st.ready) return { ok: false, error: st.opened ? 'opened' : 'mission' };
+  var lvBefore = levelInfo(p.xp).level, kind = chestKind(rng), out = { ok: true, kind: kind, n: 0, coins: 0, xp: 0, pieces: 0, trophies: 0, card: null };
+  if (kind === 'coins') { out.n = out.coins = rollRange(rng, ECON.chestCoins); addCoins(p, out.coins); }
+  else if (kind === 'xp') { out.n = out.xp = rollRange(rng, ECON.chestXP); p.xp += out.xp; }
+  else if (kind === 'piece') {
+    out.n = out.pieces = rollRange(rng, ECON.chestPieces); p.medals.pieces += out.pieces;
+    while (p.medals.pieces >= ECON.piecesPerTrophy) { p.medals.pieces -= ECON.piecesPerTrophy; p.medals.trophies++; addCoins(p, ECON.trophyCoins); out.coins += ECON.trophyCoins; out.trophies++; }
+  } else {
+    out.card = grantCard(p, CARDS.filter(function (c) { return c.owner === pid || c.owner === 'duo'; }), rng, now);
+    out.n = out.card.coins;
+  }
+  var rec = { r: kind, n: out.n }; if (out.card) rec.id = out.card.id;
+  p.chests[st.day] = rec; p.chests = sortedObj(p.chests, CHESTS_KEEP);
+  levelEvents(p, lvBefore, out);
+  touch(data, p, now);
+  return out;
+}
+
+/* ④ 형제 협동 주간 게이지 — 주간 리그 기록(weeks)을 그대로 합산: 둘의 (XP + 미션×20) 합계 / 목표 600 */
+function duoPoints(w) { return w ? w.xp + w.missions * ECON.leagueMissionPts : 0; }
+function duoGauge(data, week) {
+  var pts = {}, total = 0;
+  PROFILE_IDS.forEach(function (pid) { pts[pid] = duoPoints(data.profiles[pid].weeks[week]); total += pts[pid]; });
+  return { week: week, points: pts, total: total, goal: ECON.duoGoal, pct: Math.min(100, Math.round(total / ECON.duoGoal * 100)), done: total >= ECON.duoGoal };
+}
+function duoClaimable(data, pid, now) {
+  var cur = weekKey(now), p = getProfile(data, pid), weeks = {};
+  PROFILE_IDS.forEach(function (q) { Object.keys(data.profiles[q].weeks).forEach(function (w) { weeks[w] = 1; }); });
+  return Object.keys(weeks).sort().filter(function (w) { return w <= cur && p.duo.weeks.indexOf(w) < 0 && duoGauge(data, w).done; });
+}
+/* 도전권은 형제 각자 1장씩 (각자 프로필에 보관 → 동기화 병합은 프로필 단위라 서로 덮어쓰지 않음). 최대 3장 보관 */
+function claimDuoTicket(data, pid, now) {
+  var p = getProfile(data, pid), list = duoClaimable(data, pid, now), out = { ok: false, tickets: 0, weeks: list, overflow: 0 };
+  list.forEach(function (w) {
+    p.duo.weeks.push(w);
+    if (p.duo.tickets < ECON.duoTicketMax) { p.duo.tickets++; out.tickets++; } else out.overflow++;
+  });
+  if (list.length) { p.duo.weeks = p.duo.weeks.sort().slice(-30); out.ok = true; touch(data, p, now); }
+  return out;
+}
+function legendQuiz(p, rng) { return generateQuiz(learnedList(p), ECON.legendQuestions, rng || Math.random); }
+/* 도전권 1장 사용: 10문제 중 8개 이상이면 듀오 레전드 카드(중복이면 코인), 아니면 위로 코인 5 */
+function recordLegend(data, pid, res, rng, now) {
+  var p = getProfile(data, pid);
+  if (p.duo.tickets < 1) return { ok: false, error: 'ticket' };
+  var n = nonNegInt(res && res.total, 60), c = nonNegInt(res && res.correct, n);
+  if (n < 1) return { ok: false, error: 'empty' };
+  p.duo.tickets--; p.duo.used++;
+  var win = c >= ECON.legendPass, out = { ok: true, win: win, correct: c, total: n, card: null, coins: 0 };
+  if (win) { p.duo.wins++; out.card = grantCard(p, CARDS.filter(function (x) { return x.owner === 'duo' && x.rarity === 'legend'; }), rng || Math.random, now); out.coins = out.card.coins; }
+  else { out.coins = ECON.legendFailCoins; addCoins(p, out.coins); }
+  touch(data, p, now);
+  return out;
+}
+
+/* ⑤ 칭호 — 실제 기록 기반. 한 번 얻으면 유지 (titles 에 저장) */
+var TITLES = [
+  { id: 'steady', name: '꾸준왕', icon: '🔥', desc: '최고 연속 공부 7일 이상', test: function (p) { return p.bestStreak >= 7; } },
+  { id: 'accurate', name: '정확왕', icon: '🎯', desc: '퀴즈 50문제 이상 풀고 정답률 90% 이상', test: function (p) { return p.stats.quizTotal >= 50 && p.stats.quizCorrect / p.stats.quizTotal >= 0.9; } },
+  { id: 'speed', name: '스피드왕', icon: '⚡', desc: '6자 단원 스피드런을 100% 정답으로 40초 안에', test: function (p) { return Object.keys(p.speed).some(function (k) { var b = p.speed[k].best; return b > 0 && b <= ECON.speedTitleMs; }); } },
+  { id: 'scholar', name: '한자 박사', icon: '🎓', desc: '한자 50자 이상 배우기', test: function (p) { return learnedList(p).length >= 50; } },
+  { id: 'collector', name: '수집왕', icon: '🃏', desc: '기본 카드 34장 이상 모으기', test: function (p) { return collection(p).owned >= 34; } },
+  { id: 'buddy', name: '협동왕', icon: '🤝', desc: '협동 퀴즈 5번 성공', test: function (p) { return p.stats.coopWins >= 5; } },
+  { id: 'champion', name: '메달왕', icon: '🥇', desc: '리그·경시대회 금메달 합계 3개 이상', test: function (p) { return p.medals.leagueGold + p.medals.contestGold >= 3; } }
+];
+var TITLE_MAP = {}; TITLES.forEach(function (t) { TITLE_MAP[t.id] = t; });
+function refreshTitles(p) {
+  var newly = TITLES.filter(function (t) { return p.titles.indexOf(t.id) < 0 && t.test(p); }).map(function (t) { return t.id; });
+  if (newly.length) { var all = p.titles.concat(newly); p.titles = TITLES.map(function (t) { return t.id; }).filter(function (id) { return all.indexOf(id) >= 0; }); }
+  return newly;
+}
+function titleOf(p) {
+  if (p.title && p.titles.indexOf(p.title) >= 0) return TITLE_MAP[p.title];
+  return p.titles.length ? TITLE_MAP[p.titles[0]] : null;
+}
+function setTitle(data, pid, id, now) {
+  var p = getProfile(data, pid);
+  if (id && (!TITLE_MAP[id] || p.titles.indexOf(id) < 0)) return false;
+  p.title = id || ''; touch(data, p, now); return true;
+}
+
+/* ⑥ 부모 응원 스탬프: 보낸 사람으로 엄마/아빠 구분 */
+function cheerKind(from) { from = String(from || ''); return /아빠/.test(from) ? 'dad' : /엄마/.test(from) ? 'mom' : 'parent'; }
+
+/* ⑦ 일요일 주간 시상식 — 보기 전용 (보상은 기존 리그 수령 버튼으로만 → 중복 보상 없음) */
+function isSunday(now) { var k = isDay(now) ? now : dayKey(now); return parseDay(k).getDay() === 0; }
+/* 일요일엔 이번 주(진행 중) 시상식, 다른 날엔 지난주 시상식 */
+function ceremonyWeek(now) { var day = isDay(now) ? now : dayKey(now), wk = weekKey(day); return isSunday(day) ? wk : addDays(wk, -7); }
+function ceremony(data, week, now) {
+  var day = isDay(now) ? now : dayKey(now), cur = weekKey(day);
+  week = isDay(week) ? weekKey(week) : ceremonyWeek(day);
+  var st = leagueStanding(data, week), g = duoGauge(data, week), players = {};
+  PROFILE_IDS.forEach(function (pid) {
+    var p = data.profiles[pid], w = st.recs[pid] || { xp: 0, missions: 0, qc: 0, qt: 0 }, t = titleOf(p);
+    players[pid] = { name: PROFILE_META[pid].name, score: st.scores[pid], medal: st.medals[pid], xp: w.xp, missions: w.missions,
+      acc: pctOf(w.qc, w.qt), title: t ? t.name : '', titles: p.titles.length,
+      claimed: p.leagueClaimed.indexOf(week) >= 0, ticket: p.duo.weeks.indexOf(week) >= 0 };
+  });
+  return { week: week, end: addDays(week, 6), live: week === cur, final: week < cur, sunday: isSunday(day),
+    standing: st, gauge: g, together: st.together, players: players, leader: st.leader,
+    empty: PROFILE_IDS.every(function (pid) { return st.scores[pid] <= 0; }) };
+}
+
+/* 모험 지도: 구불구불한 길 위 급수 노드 */
+function mapProgress(p) {
+  var gp = gradeProgress(p), learned = 0, total = 0, done = 0;
+  gp.forEach(function (g) { learned += g.learned; total += g.total; if (g.done) done++; });
+  return { done: done, total: gp.length, roadmap: GRADES.length, learned: learned, chars: total, pct: total ? Math.round(learned / total * 100) : 0 };
+}
+function mapNodes(p) {
+  var gp = {}, list = gradeProgress(p), cur = currentGrade(p);
+  list.forEach(function (x) { gp[x.id] = x; });
+  return GRADES.map(function (g, i) {
+    var x = gp[g.id], o = { id: g.id, name: g.name, count: g.count, playable: g.playable, index: i, here: !!x && cur.id === g.id,
+      learned: x ? x.learned : 0, total: x ? x.total : 0, pct: x ? x.pct : 0, need: 0, needTotal: 0, prevName: '' };
+    if (!x) o.state = 'roadmap';
+    else if (!x.unlocked) {
+      var prev = list[list.indexOf(x) - 1];
+      o.state = 'locked'; o.prevName = prev.name; o.needTotal = Math.ceil(prev.total * ECON.unlockPct); o.need = Math.max(0, o.needTotal - prev.learned);
+    } else o.state = x.done ? 'done' : o.here ? 'current' : 'open';
+    return o;
+  });
+}
+function mapLockMsg(node) {
+  if (node.state === 'roadmap') return node.name + '은 아직 준비 중이에요 (로드맵 · 누적 ' + node.count + '자)';
+  if (node.state === 'locked') return '🔒 ' + node.name + '은 잠겨 있어요. ' + node.prevName + ' 한자를 ' + node.needTotal + '자 이상 배우면 열려요 (앞으로 ' + node.need + '자)';
+  return '';
+}
+/* 길 좌표 (viewBox 360 × h): 가운데 → 오른쪽 → 가운데 → 왼쪽 … 으로 굽이치고, 3칸마다 텐트 쉼터 */
+function mapLayout(n) {
+  var xs = [180, 288, 180, 72], step = 120, top = 70, pts = [], d = '', tents = [];
+  for (var i = 0; i < n; i++) pts.push({ x: xs[i % 4], y: top + i * step });
+  pts.forEach(function (pt, i) {
+    if (!i) { d = 'M' + pt.x + ' ' + pt.y; return; }
+    var a = pts[i - 1]; d += ' C' + a.x + ' ' + (a.y + step / 2) + ' ' + pt.x + ' ' + (pt.y - step / 2) + ' ' + pt.x + ' ' + pt.y;
+    if (i % 3 === 0) tents.push({ x: (a.x + pt.x) / 2 >= 180 ? 62 : 298, y: (a.y + pt.y) / 2, after: i - 1 });
+  });
+  return { w: 360, h: top * 2 + Math.max(0, n - 1) * step, pts: pts, path: d, tents: tents };
+}
+var MAP_FLAG = { done: '#facc15', current: '#f97316', open: '#22c55e', locked: '#9ca3af', roadmap: '#d6d3d1' };
+/* 지도 그림 (오리지널 SVG): 모래길 + 지나온 길은 금색 + 노드마다 깃발(회차 번호) + 완료 왕관 + 텐트 쉼터 + 나무 */
+function mapArtSVG(nodes) {
+  var L = mapLayout(nodes.length), pts = L.pts, s = '';
+  s += '<path d="' + L.path + '" fill="none" stroke="#e7d3a8" stroke-width="30" stroke-linecap="round"/>';
+  pts.forEach(function (pt, i) {
+    if (!i) return;
+    var a = pts[i - 1], seg = 'M' + a.x + ' ' + a.y + ' C' + a.x + ' ' + (a.y + 60) + ' ' + pt.x + ' ' + (pt.y - 60) + ' ' + pt.x + ' ' + pt.y;
+    var reached = nodes[i].state !== 'locked' && nodes[i].state !== 'roadmap';
+    s += '<path d="' + seg + '" fill="none" stroke="' + (reached ? '#fbbf24' : '#d6d3d1') + '" stroke-width="' + (reached ? 12 : 8) + '" stroke-linecap="round"' + (reached ? '' : ' stroke-dasharray="2 14"') + '/>';
+  });
+  s += '<path d="' + L.path + '" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 10" opacity=".8"/>';
+  pts.forEach(function (pt, i) {   /* 길가 나무 */
+    var tx = pt.x <= 180 ? pt.x + 120 : pt.x - 130, ty = pt.y + 40;
+    if (tx > 20 && tx < 340 && i % 2) s += '<g transform="translate(' + tx + ' ' + ty + ')"><rect x="-2.5" y="0" width="5" height="10" fill="#92400e"/><circle cx="0" cy="-4" r="10" fill="#86efac"/><circle cx="5" cy="-8" r="6" fill="#4ade80"/></g>';
+  });
+  L.tents.forEach(function (t) {
+    s += '<g class="tent" transform="translate(' + t.x + ' ' + t.y + ')"><title>쉼터</title><ellipse cx="0" cy="16" rx="30" ry="5" fill="#000" opacity=".08"/>' +
+      '<path d="M-24 15 L0 -20 L24 15Z" fill="#fb923c" stroke="#c2410c" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M0 -20 L-8 15 H8Z" fill="#7c2d12"/><path d="M0 -20 V-30 L10 -26 L0 -23" fill="#f43f5e" stroke="#9f1239" stroke-width="1"/>' +
+      '<path d="M18 16 l4 -8 l4 8z" fill="#f59e0b"/><path d="M20 12 q2 -6 4 0" fill="#fde047"/>' +
+      '<text x="0" y="31" text-anchor="middle" font-size="10" font-weight="700" fill="#9a3412">쉼터</text></g>';
+  });
+  nodes.forEach(function (nd, i) {
+    var pt = pts[i], fx = pt.x + 26, fy = pt.y - 20, col = MAP_FLAG[nd.state] || MAP_FLAG.locked;
+    s += '<g class="flag ' + nd.state + '"><path d="M' + fx + ' ' + fy + ' V' + (fy - 40) + '" stroke="#57534e" stroke-width="2.5" stroke-linecap="round"/>' +
+      '<path d="M' + fx + ' ' + (fy - 40) + ' L' + (fx + 24) + ' ' + (fy - 33) + ' L' + fx + ' ' + (fy - 26) + 'Z" fill="' + col + '" stroke="#44403c" stroke-width="1"/>' +
+      '<text x="' + (fx + 9) + '" y="' + (fy - 30) + '" text-anchor="middle" font-size="8" font-weight="800" fill="#1c1917">' + (i + 1) + '</text></g>';
+    if (nd.state === 'done') s += '<g class="crown" transform="translate(' + (pt.x - 2) + ' ' + (pt.y - 46) + ')"><path d="M-13 6 L-15 -8 L-6 -1 L0 -12 L6 -1 L15 -8 L13 6Z" fill="#facc15" stroke="#a16207" stroke-width="1.5" stroke-linejoin="round"/><circle cx="0" cy="-12" r="2" fill="#ef4444"/><rect x="-13" y="5" width="26" height="4" rx="1.5" fill="#eab308"/></g>';
+  });
+  return '<svg class="map-art" viewBox="0 0 ' + L.w + ' ' + L.h + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="급수 모험 길 (깃발 ' + nodes.length + '개 · 쉼터 ' + L.tents.length + '곳)" preserveAspectRatio="xMidYMid meet">' + s + '</svg>';
+}
+
 /* ---------- 의상 / 아이 그림 카드 ---------- */
 function costumeOK(p, id, day) {
   var c = COSTUME_MAP[id]; if (!c) return false;
@@ -1870,10 +2230,17 @@ function robeSVG(color) {
     '<rect x="-25" y="49" width="50" height="4" fill="#fbbf24"/>' +
     '<path d="' + starPath(-13, 42, 3.6) + '" fill="#fde68a"/>';
 }
-function avatarSVG(who, costume) {
-  var bg = who === 'hajun' ? '#dbe6ff' : '#ffe6cc', c = COSTUME_MAP[costume] || {};
-  return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + PROFILE_META[who].name + '"><circle cx="50" cy="50" r="50" fill="' + bg + '"/>' +
-    '<clipPath id="av' + who + (++uidCounter) + '"><circle cx="50" cy="50" r="50"/></clipPath><g clip-path="url(#av' + who + uidCounter + ')">' + charSVG(who, 50, 46, 1.5, { hat: c.hat, shirt: c.shirt, robe: c.robe }) + '</g></svg>';
+/* evo(진화 단계 번호)를 주면 의상 위에 진화 목도리 + 빛검(+ 높은 단계는 빛 테두리)을 덧그림. 생략하면 예전 그대로 */
+function evoSVG(evo) {
+  var e = EVOLUTIONS[evo]; if (!e) return '';
+  return '<path d="M31 88 Q50 97 69 88 L70 95 Q50 104 30 95Z" fill="' + e.scarf + '"/><path d="M62 93 L67 106 L73 104 L68 92Z" fill="' + e.scarf + '"/>' +
+    saberSVG(84, 98, 18, 30, e.saber);
+}
+function avatarSVG(who, costume, evo) {
+  var bg = who === 'hajun' ? '#dbe6ff' : '#ffe6cc', c = COSTUME_MAP[costume] || {}, e = evo != null ? EVOLUTIONS[evo] : null;
+  return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + PROFILE_META[who].name + (e ? ' · ' + e.name : '') + '"><circle cx="50" cy="50" r="50" fill="' + bg + '"/>' +
+    '<clipPath id="av' + who + (++uidCounter) + '"><circle cx="50" cy="50" r="50"/></clipPath><g clip-path="url(#av' + who + uidCounter + ')">' + charSVG(who, 50, 46, 1.5, { hat: c.hat, shirt: c.shirt, robe: c.robe }) + (e ? evoSVG(evo) : '') + '</g>' +
+    (e && e.aura ? '<circle cx="50" cy="50" r="47.5" fill="none" stroke="' + e.saber + '" stroke-width="3" opacity=".85"/>' : '') + '</svg>';
 }
 function parentAvatarSVG() {
   return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="부모님"><circle cx="50" cy="50" r="50" fill="#dcfce7"/>' +
@@ -2138,7 +2505,15 @@ root.HW = {
   SEASONS: SEASONS, SEASON_CARDS: SEASON_CARDS, SPACE_CARDS: SPACE_CARDS, SPACE_SCENES: SPACE_SCENES, CARD_SETS: CARD_SETS, THEME_NAMES: THEME_NAMES,
   setCards: setCards, PACKS: PACKS, packOpen: packOpen, packPool: packPool, robeSVG: robeSVG, planetSVG: planetSVG, ALL_CARDS: ALL_CARDS, ALL_CARD_MAP: ALL_CARD_MAP, EVENTS: EVENTS, activeEvents: activeEvents,
   activeSeasons: activeSeasons, COSTUMES: COSTUMES, COSTUME_MAP: COSTUME_MAP, costumeOK: costumeOK, setCostume: setCostume,
-  isArtUrl: isArtUrl, setCardArt: setCardArt, cardArtUrl: cardArtUrl, grantDuoCard: grantDuoCard, grantSeasonCard: grantSeasonCard
+  isArtUrl: isArtUrl, setCardArt: setCardArt, cardArtUrl: cardArtUrl, grantDuoCard: grantDuoCard, grantSeasonCard: grantSeasonCard,
+  /* 동기부여 7가지 + 모험 지도 */
+  daysBetween: daysBetween, streakInfo: streakInfo,
+  EVOLUTIONS: EVOLUTIONS, evolutionInfo: evolutionInfo, evoIndex: evoIndex,
+  CHEST_KINDS: CHEST_KINDS, CHEST_ORDER: CHEST_ORDER, chestKind: chestKind, chestStatus: chestStatus, openChest: openChest,
+  duoPoints: duoPoints, duoGauge: duoGauge, duoClaimable: duoClaimable, claimDuoTicket: claimDuoTicket, legendQuiz: legendQuiz, recordLegend: recordLegend,
+  TITLES: TITLES, TITLE_MAP: TITLE_MAP, refreshTitles: refreshTitles, titleOf: titleOf, setTitle: setTitle,
+  cheerKind: cheerKind, isSunday: isSunday, ceremonyWeek: ceremonyWeek, ceremony: ceremony,
+  mapProgress: mapProgress, mapNodes: mapNodes, mapLockMsg: mapLockMsg, mapLayout: mapLayout, mapArtSVG: mapArtSVG
 };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -2154,11 +2529,11 @@ var data, current = null, route = 'home';
 var ROUTES = ['home', 'learn', 'arena', 'map', 'cards', 'settings'];
 var ui = { learnTab: 'mission', cardsTab: 'shop', binderOwner: 'hajun', binderRarity: 'all', binderSub: 'all', binderPage: 0,
   run: null, game: null, study: null, writeChar: null, pack: null, syncMsg: '', arenaTab: 'duel', listGrade: 'g8',
-  strokeMode: false, cheerTo: 'hajun', cheerCoins: 0 };
+  strokeMode: false, cheerTo: 'hajun', cheerCoins: 0, awardWeek: 'auto' };
 var prefs = { sound: true, parentName: '엄마' };
 function isParent() { return current === 'parent'; }
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
-function avatar(pid) { return HW.avatarSVG(pid, data.profiles[pid].costume); }
+function avatar(pid) { var p = data.profiles[pid]; return HW.avatarSVG(pid, p.costume, HW.evolutionInfo(p.xp).index); }
 var $ = function (s, r) { return (r || document).querySelector(s); };
 var app = $('#app'), overlayRoot = $('#overlayRoot');
 
@@ -2214,8 +2589,15 @@ function announce(ev) {
   if (ev.coins) toast('+' + ev.coins + ' 코인');
   if (ev.mission) { toast('🎉 오늘 미션 완료! +' + ev.mission.coins + ' 코인' + (ev.mission.eventBonus ? ' (이벤트 +' + ev.mission.eventBonus + ')' : ''), true); beep('legend'); }
   if (ev.levelUp) { toast('⭐ 레벨 업! Lv.' + ev.levelUp, true); }
+  if (ev.evolved) { toast('✨ 진화! 「' + ev.evolved.name + '」 — 빛검 색이 바뀌었어요!', true); beep('legend'); }
+  if (ev.freezeUsed) toast('🧊 보호권 ' + ev.freezeUsed + '개가 연속 기록을 지켜 줬어요!', true);
+  if (ev.freezeGot) toast('🧊 ' + HW.ECON.freezeEvery + '일 연속 달성! 보호권 +1', true);
+  if (ev.newTitles) ev.newTitles.forEach(function (id) { var t = HW.TITLE_MAP[id]; toast('🏷️ 새 칭호 「' + t.icon + ' ' + t.name + '」 획득!', true); });
+  if (ev.mission) toast('🎁 보물상자가 나타났어요! 홈에서 열어 봐요', true);
   if (ev.newRecord) { toast('🎊 개인 기록 경신!', true); }
 }
+/* activity 결과에서 알림에 쓸 필드만 골라냄 (코인 토스트 중복 방지) */
+function evMsg(ev) { return { streakBonus: ev.streakBonus, mission: ev.mission, levelUp: ev.levelUp, evolved: ev.evolved, freezeUsed: ev.freezeUsed, freezeGot: ev.freezeGot, newTitles: ev.newTitles, newRecord: ev.newRecord }; }
 
 /* ---------- 공통 조각 ---------- */
 function coinHTML(n) { return '<span class="coin"></span> ' + n; }
@@ -2287,13 +2669,13 @@ function viewHome() {
     return '<div class="vs-col ' + pid + '">' + (crown === pid ? '<span class="crown" title="XP 1등">👑</span>' : '') +
       '<div class="av">' + avatar(pid) + '</div>' +
       '<div class="nm">' + HW.PROFILE_META[pid].name + ' <span class="muted" style="font-size:.75rem">(' + HW.PROFILE_META[pid].role + ')</span></div>' +
-      '<div class="lv">Lv.' + x.lv.level + '</div>' +
+      '<div class="lv">Lv.' + x.lv.level + '</div>' + titleChip(pid) +
       '<div class="stat"><div class="lab"><span>XP</span><span>' + x.lv.into + '/' + x.lv.need + '</span></div><div class="bar ' + bc + '"><i style="width:' + x.lv.pct + '%"></i></div></div>' +
       '<div class="stat"><div class="lab"><span>오늘 미션</span><span>' + x.ms.steps + '/3' + (x.ms.claimed ? ' ✅' : '') + '</span></div><div class="dots">' + dots + '</div></div>' +
       '<div class="stat"><div class="lab"><span>카드 수집률</span><span class="' + (lead('colPct') === pid ? 'lead' : '') + '">' + x.col.pct + '%</span></div><div class="bar ' + bc + '"><i style="width:' + x.col.pct + '%"></i></div><div class="muted" style="font-size:.72rem;text-align:right">' + x.col.owned + '/' + x.col.total + '장</div></div>' +
       '<div class="stat"><div class="lab"><span>배운 한자</span><span>' + x.learned + '/' + HW.HANJA.length + '</span></div><div class="muted" style="font-size:.72rem;text-align:right">지금 ' + g.name + ' (' + g.learned + '/' + g.total + ')</div></div>' +
       '<div class="stat"><div class="lab"><span>이번 주 리그</span><span class="' + (st.leader === pid ? 'lead' : '') + '">' + st.scores[pid] + '점</span></div></div>' +
-      '<div class="stat"><div class="lab"><span>연속 공부</span><span>🔥 ' + x.p.streak + '일</span></div></div>' +
+      '<div class="stat"><div class="lab"><span>연속 공부</span><span>🔥 ' + HW.streakInfo(x.p, n).streak + '일 · 🧊' + x.p.freezes + '</span></div></div>' +
       '<div class="medals"><span>🥇' + (m.leagueGold + m.contestGold) + '</span><span>🥈' + (m.leagueSilver + m.contestSilver) + '</span><span>🤝' + m.together + '</span><span>🏆' + m.trophies + '</span></div>' +
       '</div>';
   }
@@ -2303,11 +2685,15 @@ function viewHome() {
   var me = current ? info[current] : null;
   var ev = HW.activeEvents(HW.dayKey(n)).map(function (e) { return '<div class="banner-ev">' + e.icon + ' ' + esc(e.name) + ' · ' + esc(e.desc) + '</div>'; }).join('');
   var unread = me ? me.p.inbox.filter(function (m) { return !m.read; }) : [];
-  var inbox = unread.length ? '<section class="panel"><h2>💌 응원 메시지가 왔어요!</h2>' + unread.map(function (m) {
-    return '<div class="cheer-msg"><b>' + esc(m.from) + '</b>: ' + esc(m.msg || '응원해!') + (m.coins ? ' <span class="coinbadge">+' + m.coins + '코인</span>' : '') + '</div>';
-  }).join('') + '<button class="btn primary" data-act="inbox-read">고마워요! 💖</button></section>' : '';
+  /* 부모 응원 = 큰 도장(스탬프). 엄마는 분홍, 아빠는 파랑 */
+  var inbox = unread.length ? '<section class="panel stamp-panel"><h2>💌 응원 메시지가 왔어요!</h2><div class="stamps">' + unread.slice(-4).reverse().map(function (m) {
+    var k = HW.cheerKind(m.from), who = k === 'mom' ? '👩 엄마' : k === 'dad' ? '👨 아빠' : '👪 ' + esc(m.from);
+    return '<div class="stamp ' + k + '" role="note" aria-label="' + esc(m.from) + '의 응원 도장"><div class="ring"><span class="who">' + who + '</span><span class="big">참 잘했어요</span>' +
+      (m.coins ? '<span class="coinbadge">+' + m.coins + '코인</span>' : '') + '</div><div class="cheer-msg"><b>' + esc(m.from) + '</b>: ' + esc(m.msg || '응원해!') + '</div></div>';
+  }).join('') + '</div>' + (unread.length > 4 ? '<p class="muted" style="font-size:.8rem">응원이 ' + (unread.length - 4) + '개 더 있어요!</p>' : '') +
+    '<button class="btn primary" data-act="inbox-read">고마워요! 💖</button></section>' : '';
   var di = HW.duelInfo(data, n), myDuel = me ? di.entries[current] : null;
-  var hello = me ? '<div class="panel hello"><div class="big-av">' + avatar(current) + '</div><div style="flex:1"><h1>' + HW.PROFILE_META[current].name + ', 오늘도 한자 모험!</h1>' +
+  var hello = me ? '<div class="panel hello"><div class="big-av">' + avatar(current) + '</div><div style="flex:1">' + titleChip(current) + '<h1>' + HW.PROFILE_META[current].name + ', 오늘도 한자 모험!</h1>' +
     '<div class="muted">' + (me.ms.complete ? '오늘 미션을 모두 끝냈어요. 대단해요! 카드팩을 열어 볼까요?' : '오늘 미션 ' + me.ms.steps + '/3 · 새 한자 <b class="hanja">' + me.ms.chars.join(' ') + '</b>') + '</div>' +
     '<div class="row" style="margin-top:6px"><button class="btn small" data-act="go-learn" data-arg="session">⏱️ 5분 학습 (복습 ' + HW.srsDue(me.p, HW.dayKey(n)).length + ')</button>' +
     (di.ready ? '<button class="btn small" data-act="go-arena" data-arg="duel">⚔️ 오늘의 대결 ' + (myDuel ? '완료 ✓' : '3분') + '</button>' : '') + '</div></div>' +
@@ -2315,7 +2701,7 @@ function viewHome() {
   var sc = syncCfg();
   var syncCta = sc.token && sc.gistId ? '' : '<section class="panel sync-cta"><span style="font-size:2rem">☁️</span><p><b>형제 기록 동기화가 꺼져 있어요</b><br><span class="muted" style="font-size:.88rem">부모님과 함께 GitHub 토큰을 넣으면 두 패드의 기록이 합쳐져요.</span></p>' +
     '<button class="btn primary" data-act="nav" data-arg="settings">⚙️ 설정·동기화 열기</button></section>';
-  return ev + inbox + hello + syncCta +
+  return ev + inbox + hello + (me ? motivationPanel(n) : '') + syncCta +
     '<div class="grid2"><section class="panel"><h2>⚔️ 형제 대결 보드 <span class="sub">XP가 높은 쪽이 왕관!</span></h2>' +
     '<div class="vs-grid">' + col('hajun') + '<div class="vs-mid">VS</div>' + col('hagun') + '</div></section>' +
     '<section class="panel"><h2>🤝 협동 보스전 <span class="sub">둘이 힘을 합쳐요</span></h2>' +
@@ -2330,6 +2716,48 @@ function viewHome() {
     (b.defeated ? '<p class="muted" style="font-size:.8rem;margin:6px 0 0">지금까지 물리친 보스: ' + b.defeated + '마리</p>' : '') +
     '</section></div>' +
     '<footer class="credit">한자 월드 · 글코 제작</footer>';
+}
+
+/* ---------- 동기부여 (홈) ---------- */
+function titleChip(pid) {
+  var t = HW.titleOf(data.profiles[pid]);
+  return t ? '<span class="title-chip" title="' + esc(t.desc) + '">' + t.icon + ' ' + esc(t.name) + '</span>' : '';
+}
+function chestText(rec) {
+  if (!rec) return '';
+  var K = HW.CHEST_KINDS[rec.r] || HW.CHEST_KINDS.coins;
+  if (rec.r === 'card') { var c = rec.id && HW.ALL_CARD_MAP[rec.id]; return K.icon + ' 카드 「' + esc(c ? c.name : '?') + '」' + (rec.n ? ' (중복 → +' + rec.n + '코인)' : ''); }
+  return K.icon + ' ' + K.name + ' +' + rec.n + (rec.r === 'piece' ? '개' : '');
+}
+function gaugeHTML(g) {
+  var a = Math.min(100, g.points.hajun / g.goal * 100), b = Math.min(100 - a, g.points.hagun / g.goal * 100);
+  return '<div class="duo-gauge" role="progressbar" aria-label="형제 협동 게이지" aria-valuenow="' + g.total + '" aria-valuemin="0" aria-valuemax="' + g.goal + '">' +
+    '<i style="width:' + a.toFixed(1) + '%;background:var(--hajun)"></i><i style="width:' + b.toFixed(1) + '%;background:var(--hagun)"></i></div>' +
+    '<div class="row muted small" style="justify-content:space-between"><span>하준 ' + g.points.hajun + ' + 하건 ' + g.points.hagun + '</span><b>' + g.total + ' / ' + g.goal + ' (' + g.pct + '%)' + (g.done ? ' 🎉' : '') + '</b></div>';
+}
+function motivationPanel(n) {
+  var p = P(), si = HW.streakInfo(p, n), evo = HW.evolutionInfo(p.xp), cs = HW.chestStatus(data, current, n);
+  var g = HW.duoGauge(data, HW.weekKey(n)), dc = HW.duoClaimable(data, current, n), ms = HW.missionStatus(data, current, n);
+  var ice = ''; for (var i = 0; i < si.freezeMax; i++) ice += '<span class="ice' + (i < si.freezes ? ' on' : '') + '">🧊</span>';
+  var streak = '<div class="mot streak' + (si.alive ? '' : ' cold') + '"><div class="flame" aria-hidden="true">🔥</div><div><b class="num">' + si.streak + '일</b> 연속 공부' +
+    '<div class="muted small">' + (si.studiedToday ? '오늘도 불꽃 활활!' : si.willUse ? '오늘 공부하면 보호권 ' + si.willUse + '개가 연속을 지켜 줘요' : si.alive && si.streak ? '오늘 공부하면 ' + (si.streak + 1) + '일!' : si.broken ? '다시 1일부터 불꽃을 피워요!' : '오늘 첫 불꽃을 피워요!') + '</div>' +
+    '<div class="freeze" aria-label="보호권 ' + si.freezes + '개 (최대 ' + si.freezeMax + '개)">' + ice + ' 보호권 ' + si.freezes + '/' + si.freezeMax + ' · ' + (si.freezes >= si.freezeMax ? '가득 찼어요' : '다음 보호권까지 ' + si.nextFreezeIn + '일') + '</div></div></div>';
+  var base = evo.stage.level, span = evo.next ? evo.next.level - base : 1, into = evo.next ? evo.level - base : 1;
+  var evol = '<div class="mot evo"><div class="mini-av">' + avatar(current) + '</div><div><b>✨ ' + esc(evo.stage.name) + '</b> <span class="muted small">(' + (evo.index + 1) + '/' + HW.EVOLUTIONS.length + '단계)</span>' +
+    '<div class="muted small">' + (evo.next ? '다음 진화 「' + esc(evo.next.name) + '」까지 <b>' + evo.levelsLeft + '레벨</b> (Lv.' + evo.next.level + ')' : '최고 단계 달성! 황금 빛검 ✨') + '</div>' +
+    '<div class="bar"><i style="width:' + Math.round(into / span * 100) + '%;background:' + evo.stage.saber + '"></i></div></div></div>';
+  var chest = cs.ready ? '<div class="mot chest ready"><div class="chest-ico" aria-hidden="true">🎁</div><div><b>보물상자가 나타났어요!</b><div class="muted small">오늘 미션 완료 선물 · 하루 1번</div>' +
+      '<button class="btn primary small" data-act="chest-open" aria-label="보물상자 열기">상자 열기!</button></div></div>'
+    : cs.opened ? '<div class="mot chest"><div class="chest-ico" aria-hidden="true">📦</div><div><b>오늘 보물상자</b><div>' + chestText(cs.opened) + '</div><div class="muted small">내일 미션을 끝내면 또 열려요</div></div></div>'
+    : '<div class="mot chest"><div class="chest-ico locked" aria-hidden="true">🎁</div><div><b>보물상자</b><div class="muted small">오늘 미션 ' + ms.steps + '/3 — 다 끝내면 상자가 나타나요</div></div></div>';
+  var duo = '<div class="mot duo"><div style="flex:1"><b>🤝 형제 협동 게이지</b> <span class="muted small">이번 주 둘이 함께 ' + g.goal + '점</span>' + gaugeHTML(g) +
+    '<div class="row" style="margin-top:6px;align-items:center"><span class="ticket" aria-label="듀오 레전드 도전권 ' + p.duo.tickets + '장">🎫 듀오 레전드 도전권 ' + p.duo.tickets + '장</span>' +
+    (dc.length ? '<button class="btn green small" data-act="duo-claim">🎫 도전권 받기 (' + dc.length + ')</button>' : '') +
+    (p.duo.tickets ? '<button class="btn small" data-act="legend-start">🌟 레전드 도전!</button>' : '') + '</div></div></div>';
+  var award = HW.isSunday(n) ? '<button class="award-banner" data-act="go-arena" data-arg="award">🏆 오늘은 일요일! <b>주간 시상식</b>이 열렸어요 ▶</button>'
+    : '<button class="award-banner soft" data-act="go-arena" data-arg="award">🏆 지난주 시상식 다시 보기 ▶</button>';
+  return '<section class="panel motiv"><h2>🌈 나의 모험 기록 <span class="sub">불꽃 · 진화 · 보물상자 · 협동</span></h2>' + award +
+    '<div class="mot-grid">' + streak + evol + chest + duo + '</div></section>';
 }
 
 /* ---------- 학습 ---------- */
@@ -2455,7 +2883,8 @@ var MODES = {
   contest: { title: '📝 형제 경시대회', stopwatch: true, submit: true },
   speed: { title: '⚡ 스피드런', stopwatch: true, auto: true },
   coop: { title: '🤝 협동 퀴즈' },
-  timeattack: { title: '⏱️ 시간 도전', limit: 60000, auto: true }
+  timeattack: { title: '⏱️ 시간 도전', limit: 60000, auto: true },
+  legend: { title: '🌟 듀오 레전드 도전' }
 };
 var runTimer = null;
 function stopRunTimer() { if (runTimer) { clearInterval(runTimer); runTimer = null; } }
@@ -2469,6 +2898,7 @@ function startMode(mode, extra) {
   else if (mode === 'speed') { if (!HW.unitReady(p, extra.unit)) { toast('이 단원 한자를 모두 배우면 열려요'); return; } qs = HW.speedrunQuiz(extra.unit, Math.random); }
   else if (mode === 'coop') qs = HW.coopQuestions(data, Math.random);
   else if (mode === 'timeattack') qs = HW.generateQuiz(L, 40, Math.random, { types: ['h2m', 'm2h'] });
+  else if (mode === 'legend') { if (p.duo.tickets < 1) { toast('🎫 도전권이 없어요. 형제 협동 게이지를 채워 받아요!'); return; } qs = HW.legendQuiz(p, Math.random); }
   if (!qs.length) { toast('아직 문제를 만들 수 없어요. 한자를 더 배워 볼까요?'); return; }
   stopRunTimer(); ui.game = null;
   ui.run = { mode: mode, qs: qs, i: 0, correct: 0, answered: 0, answers: [], wrong: [], result: null, startedAt: Date.now(), extra: extra,
@@ -2523,8 +2953,9 @@ function finishRun() {
   else if (r.mode === 'speed') ev = r.answered === r.qs.length ? HW.recordSpeedrun(data, current, r.extra.unit, res, n) : null;
   else if (r.mode === 'coop') ev = HW.recordCoop(data, r.per, Math.random, n);
   else if (r.mode === 'timeattack') ev = HW.recordGame(data, current, 'timeattack', r.correct, n);
+  else if (r.mode === 'legend') ev = r.answered === r.qs.length ? HW.recordLegend(data, current, res, Math.random, n) : null;
   r.result = ev || { ok: false, empty: true }; r.ms = ms;
-  if (ev) { save(); if (r.mode !== 'coop') announce({ streakBonus: ev.streakBonus, mission: ev.mission, levelUp: ev.levelUp, newRecord: ev.newRecord }); }
+  if (ev) { save(); if (r.mode !== 'coop' && r.mode !== 'legend') announce(evMsg(ev)); }
   renderHeader(); render();
 }
 function exitRun() {
@@ -2601,7 +3032,14 @@ function viewRunResult() {
   var lines = [];
   if (ev.coins) lines.push('+' + ev.coins + ' 코인'); if (ev.xp) lines.push('XP +' + ev.xp); if (ev.damage) lines.push('보스 공격 ' + ev.damage);
   if (lines.length) h += '<p>' + lines.join(' · ') + '</p>';
-  if (ev.empty) h += '<p class="muted">' + (r.mode === 'speed' ? '스피드런은 끝까지 풀어야 기록돼요.' : '푼 문제가 없어서 기록하지 않았어요.') + '</p>';
+  if (ev.empty) h += '<p class="muted">' + (r.mode === 'speed' ? '스피드런은 끝까지 풀어야 기록돼요.' : r.mode === 'legend' ? '레전드 도전은 끝까지 풀어야 해요. 도전권은 그대로 남아 있어요.' : '푼 문제가 없어서 기록하지 않았어요.') + '</p>';
+  if (r.mode === 'legend' && !ev.empty) {
+    var lc = ev.card && HW.ALL_CARD_MAP[ev.card.id];
+    h += !ev.ok ? '<p class="muted">도전권이 없어서 기록하지 않았어요.</p>'
+      : ev.win ? '<div class="reward-banner" style="justify-content:center;margin:8px 0">🌟 레전드 도전 성공! ' + (lc ? (ev.card.dup ? '듀오 레전드 카드 중복 → 코인' : '듀오 레전드 카드 「' + esc(lc.name) + '」 획득!') : '') + '</div>'
+      : '<p style="font-weight:900">아깝다! ' + HW.ECON.legendPass + '개 이상이면 성공이에요. 위로 코인을 받았어요 💪</p>';
+    h += '<p class="muted small">남은 도전권 ' + P().duo.tickets + '장</p>';
+  }
   if (ev.newRecord) h += '<div class="reward-banner" style="justify-content:center;margin:8px 0">🎊 개인 기록 경신! +' + HW.ECON.recordBonus + ' 보너스</div>';
   if (r.mode === 'quiz' || r.mode === 'session') {
     if (ev.capped) h += '<p class="muted" style="font-size:.85rem">오늘 퀴즈 코인은 다 받았어요. XP와 보스 공격은 계속 쌓여요!</p>';
@@ -2807,7 +3245,7 @@ function finishStrokes() {
   if (res) res.innerHTML = '<div class="stars">' + '⭐'.repeat(stars) + '☆'.repeat(3 - stars) + '</div><b>' + ['', '끝까지 해냈어요!', '아주 잘했어요!', '획순 완벽!'][stars] + '</b>' +
     '<div class="muted" style="font-size:.85rem">' + (ev.coins ? '+' + ev.coins + ' 코인 · ' : '오늘 쓰기 코인은 다 받았어요 · ') + 'XP +' + ev.xp + '</div>' +
     '<div class="row" style="justify-content:center;margin-top:8px"><button class="btn small" data-act="pad-clear">다시 쓰기</button><button class="btn small blue" data-act="write-next">다음 글자 ▶</button></div>';
-  announce({ streakBonus: ev.streakBonus, mission: ev.mission, levelUp: ev.levelUp });
+  announce(evMsg(ev));
   renderHeader();
 }
 function glyph(g, px, ch) {
@@ -2837,37 +3275,73 @@ function padCheck() {
   res.innerHTML = '<div class="stars">' + '⭐'.repeat(sc.stars) + '☆'.repeat(3 - sc.stars) + '</div><b>' + ['', '잘했어요!', '아주 잘했어요!', '완벽해요!'][sc.stars] + '</b>' +
     '<div class="muted" style="font-size:.85rem">' + (ev.coins ? '+' + ev.coins + ' 코인 · ' : '오늘 쓰기 코인은 다 받았어요 · ') + 'XP +' + ev.xp + '</div>' +
     '<div class="row" style="justify-content:center;margin-top:8px"><button class="btn small" data-act="pad-clear">다시 쓰기</button><button class="btn small blue" data-act="write-next">다음 글자 ▶</button></div>';
-  announce({ streakBonus: ev.streakBonus, mission: ev.mission, levelUp: ev.levelUp });
+  announce(evMsg(ev));
   renderHeader();
 }
 
 /* ---------- 급수 지도 ---------- */
+/* 모험 지도: 구불구불한 길(SVG) 위에 급수 노드 버튼을 % 좌표로 얹음 → 화면 폭에 맞춰 함께 줄어듦 */
 function viewMap() {
-  var p = P(), gp = {}; HW.gradeProgress(p).forEach(function (x) { gp[x.id] = x; });
-  var cur = HW.currentGrade(p);
-  var nodes = HW.GRADES.map(function (g, i) {
-    var x = gp[g.id], open = x && x.unlocked, cls = open ? 'play' : 'lock', pct = x ? x.pct : 0;
-    var badge = !g.playable ? '<span class="lock-badge">로드맵</span>' : !open ? '<span class="lock-badge">잠김</span>' : x.done ? '<span class="lock-badge" style="background:#dcfce7;color:#15803d">완료 ✓</span>' : cur.id === g.id ? '<span class="lock-badge" style="background:#fef3c7;color:#92400e">지금 여기!</span>' : '';
-    var desc = !g.playable ? '누적 배정한자 ' + g.count + '자 · 준비 중이에요 (데이터만 추가하면 열려요)'
-      : !open ? '신규 ' + x.total + '자 (누적 ' + g.count + '자) · 앞 급수의 ' + Math.round(HW.ECON.unlockPct * 100) + '%를 배우면 열려요'
-      : '신규 ' + x.total + '자 (누적 ' + g.count + '자) · 내가 배운 한자 ' + x.learned + '자 (' + pct + '%)';
-    return (i ? '<div class="map-link"></div>' : '') + '<div class="map-node ' + cls + '" style="--p:' + pct + '%">' +
-      '<div class="dot">' + (open ? '<span>' + g.name + '</span>' : g.playable ? '🔒' : '·') + '</div>' +
-      '<div class="info"><b>' + g.name + '</b>' + badge + '<div class="muted" style="font-size:.85rem">' + desc + '</div>' +
-      (open ? '<div class="bar" style="margin-top:6px"><i style="width:' + pct + '%"></i></div><button class="btn small primary" style="margin-top:8px" data-act="map-study" data-arg="' + g.id + '">공부하러 가기</button>' : '') +
-      '</div></div>';
+  var p = P(), nodes = HW.mapNodes(p), L = HW.mapLayout(nodes.length), mp = HW.mapProgress(p);
+  var here = nodes.filter(function (x) { return x.here; })[0];
+  var stateTxt = { done: '완료 👑', current: '지금 여기!', open: '열림', locked: '잠김', roadmap: '로드맵' };
+  var stops = nodes.map(function (nd, i) {
+    var pt = L.pts[i], pos = 'left:' + (pt.x / L.w * 100).toFixed(2) + '%;top:' + (pt.y / L.h * 100).toFixed(2) + '%';
+    var sub = nd.state === 'locked' || nd.state === 'roadmap' ? '🔒' : nd.state === 'done' ? '✓' : nd.pct + '%';
+    var label = nd.name + ' · ' + stateTxt[nd.state] + (nd.playable ? ' · ' + nd.learned + '/' + nd.total + '자' : ' · 누적 ' + nd.count + '자') + (nd.state === 'locked' ? ' · ' + nd.prevName + ' ' + nd.needTotal + '자 배우면 열림' : '');
+    return '<button class="mstop ' + nd.state + (nd.here ? ' here' : '') + '" style="' + pos + ';--p:' + nd.pct + '%" data-act="map-node" data-arg="' + nd.id + '" aria-label="' + esc(label) + '"' + (nd.here ? ' aria-current="step"' : '') + '>' +
+      '<b>' + nd.name + '</b><small>' + sub + '</small></button>' +
+      (nd.here ? '<div class="map-me" style="left:' + ((pt.x <= 180 ? pt.x + 58 : pt.x - 58) / L.w * 100).toFixed(2) + '%;top:' + (pt.y / L.h * 100).toFixed(2) + '%" aria-hidden="true">' + avatar(current) + '<span>나</span></div>' : '');
   }).join('');
   var subj = '<div class="subj">' + HW.SUBJECT_LIST.map(function (s) { return '<span class="' + (s.enabled ? 'on' : '') + '">' + esc(s.icon || '') + ' ' + esc(s.name) + (s.enabled ? '' : ' (준비 중)') + '</span>'; }).join('') + '</div>';
-  return '<section class="panel"><h2>🗺️ 급수 지도 <span class="sub">한국어문회 8급 → 1급</span></h2>' + subj +
-    '<p class="muted" style="margin-top:0;font-size:.88rem">한 급수의 ' + Math.round(HW.ECON.unlockPct * 100) + '%를 배우면 다음 급수가 열려요. 지금은 8급 · 7급Ⅱ · 7급(150자)을 모험할 수 있어요.</p><div class="map">' + nodes + '</div></section>';
+  var top = '<div class="map-progress"><div class="row" style="justify-content:space-between"><b>🏁 완료 급수 ' + mp.done + '/' + mp.total + '</b><span>전체 한자 ' + mp.learned + '/' + mp.chars + '자 · <b>' + mp.pct + '%</b></span></div>' +
+    '<div class="bar" role="progressbar" aria-label="급수 지도 전체 진행률" aria-valuenow="' + mp.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + mp.pct + '%"></i></div>' +
+    '<div class="muted small">로드맵 8급 → 1급 ' + mp.roadmap + '단계 중 ' + mp.total + '단계 플레이 가능 · 지금 위치: <b>' + (here ? here.name : '-') + '</b></div></div>';
+  var legend = '<div class="map-legend" aria-hidden="true"><span>🚩 깃발 = 회차</span><span>👑 완료</span><span>⛺ 쉼터</span><span>🔒 잠김</span></div>';
+  var detail = here ? '<div class="map-detail"><b>📍 ' + here.name + '</b> · 배운 한자 ' + here.learned + '/' + here.total + '자 (' + here.pct + '%)' +
+    '<div class="bar" style="margin:6px 0"><i style="width:' + here.pct + '%"></i></div><button class="btn small primary" data-act="map-study" data-arg="' + here.id + '">공부하러 가기</button></div>' : '';
+  return '<section class="panel"><h2>🗺️ 급수 지도 <span class="sub">한국어문회 8급 → 1급 모험 길</span></h2>' + subj + top +
+    '<p class="muted" style="margin:6px 0 0;font-size:.85rem">한 급수의 ' + Math.round(HW.ECON.unlockPct * 100) + '%를 배우면 다음 깃발이 열려요. 8급 · 7급Ⅱ · 7급(150자)을 모험할 수 있고, 6급Ⅱ부터는 로드맵이에요.</p>' + legend + detail +
+    '<div class="adv-map" style="aspect-ratio:' + L.w + ' / ' + L.h + '">' + HW.mapArtSVG(nodes) + stops + '</div></section>';
 }
 
 /* ---------- 대결·놀이 ---------- */
 function viewArena() {
-  var tabs = [['duel', '⚔️ 오늘의 대결'], ['league', '🏅 주간 리그'], ['contest', '📝 경시대회'], ['speed', '⚡ 스피드런'], ['coop', '🤝 협동 퀴즈'], ['games', '🎮 미니게임']];
+  var tabs = [['duel', '⚔️ 오늘의 대결'], ['league', '🏅 주간 리그'], ['contest', '📝 경시대회'], ['speed', '⚡ 스피드런'], ['coop', '🤝 협동 퀴즈'], ['games', '🎮 미니게임'], ['award', '🏆 시상식']];
   var h = '<div class="tabs">' + tabs.map(function (t) { return '<button class="' + (ui.arenaTab === t[0] ? 'on' : '') + '" data-act="arena-tab" data-arg="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
-  var v = { duel: viewDuel, league: viewLeague, contest: viewContest, speed: viewSpeed, coop: viewCoop, games: viewGames }[ui.arenaTab] || viewDuel;
+  var v = { duel: viewDuel, league: viewLeague, contest: viewContest, speed: viewSpeed, coop: viewCoop, games: viewGames, award: viewAward }[ui.arenaTab] || viewDuel;
   return h + v();
+}
+/* 일요일 주간 시상식 (보기 전용 — 메달 코인은 주가 끝난 뒤 리그 '받기' 버튼으로만) */
+function viewAward() {
+  var n = now(), cur = HW.weekKey(n), auto = HW.ceremonyWeek(n);
+  var week = ui.awardWeek === 'this' ? cur : ui.awardWeek === 'last' ? HW.addDays(cur, -7) : auto;
+  var c = HW.ceremony(data, week, n), cl = HW.leagueClaimable(data, current, n);
+  var medalIco = { gold: '🥇', silver: '🥈' };
+  var podium = HW.PROFILE_IDS.slice().sort(function (a, b) { return (c.leader === b) - (c.leader === a); }).map(function (pid, i) {
+    var x = c.players[pid];
+    return '<div class="podium-col ' + pid + (c.leader === pid ? ' first' : '') + '"><div class="av">' + avatar(pid) + '</div><b>' + x.name + '</b>' +
+      '<div class="medal-big" aria-label="' + (x.medal === 'gold' ? '금메달' : x.medal === 'silver' ? '은메달' : '메달 없음') + '">' + (medalIco[x.medal] || '🎈') + '</div>' +
+      '<div class="muted small">' + x.score + '점 · XP ' + x.xp + ' · 미션 ' + x.missions + '회 · 정확도 ' + (x.acc == null ? '-' : x.acc + '%') + '</div>' +
+      (x.title ? '<div class="title-chip">🏷️ ' + esc(x.title) + '</div>' : '') +
+      '<div class="step" style="height:' + (c.leader === pid ? 70 : c.leader ? 46 : 58) + 'px">' + (c.leader === pid || !c.leader ? 1 : 2) + '</div></div>';
+  }).join('');
+  var wkBtns = [['auto', HW.isSunday(n) ? '오늘 시상식' : '지난주 시상식'], ['this', '이번 주 미리보기'], ['last', '지난주']].map(function (t) {
+    return '<button class="' + ((ui.awardWeek || 'auto') === t[0] ? 'on' : '') + '" data-act="award-week" data-arg="' + t[0] + '">' + t[1] + '</button>';
+  }).join('');
+  var head = c.live ? (c.sunday ? '🎉 일요일 주간 시상식!' : '👀 이번 주 시상식 미리보기') : '📜 지난주 시상식';
+  return '<section class="panel award"><div class="confetti" aria-hidden="true">🎊 ✨ 🎉 ✨ 🎊</div><h2>🏆 ' + head + ' <span class="sub">' + c.week + ' ~ ' + c.end + '</span></h2>' +
+    '<div class="chipsel" style="margin-bottom:10px">' + wkBtns + '</div>' +
+    (c.empty ? '<p class="muted">이 주에는 아직 기록이 없어요. 함께 공부하면 시상식이 열려요!</p>' : '') +
+    '<div class="podium">' + podium + '</div>' +
+    '<div class="award-rows">' +
+    '<div class="award-row"><b>🤝 형제 협동 게이지</b>' + gaugeHTML(c.gauge) + (c.gauge.done ? '<div>🎫 목표 달성! 듀오 레전드 도전권 획득' + (c.live ? ' (홈에서 받기)' : '') + '</div>' : '<div class="muted small">목표까지 ' + Math.max(0, c.gauge.goal - c.gauge.total) + '점</div>') + '</div>' +
+    '<div class="award-row"><b>🤝 함께상</b> ' + (c.together ? '달성! 둘 다 미션 ' + HW.ECON.togetherMissions + '회 이상 🎉' : '아직 (둘 다 미션 ' + HW.ECON.togetherMissions + '회 이상이면 받아요)') + '</div>' +
+    '<div class="award-row"><b>🏷️ 칭호</b> ' + HW.PROFILE_IDS.map(function (pid) { var x = c.players[pid]; return x.name + ' ' + x.titles + '개' + (x.title ? ' (대표 「' + esc(x.title) + '」)' : ''); }).join(' · ') + '</div></div>' +
+    (c.live ? '<p class="muted small">주가 끝나는 일요일 밤까지 순위가 바뀔 수 있어요. 메달 코인은 다음 주 월요일부터 받을 수 있어요.</p>' : '') +
+    (cl.length ? '<div style="text-align:center;margin-top:10px"><button class="btn green" data-act="league-claim">🏅 지난주 메달·보너스 받기 (' + cl.length + '주)</button></div>'
+      : c.final && c.players[current].claimed ? '<p class="muted small" style="text-align:center">이 주의 메달 보상은 이미 받았어요 ✅</p>' : '') +
+    '<p class="muted small">시상식은 축하 화면이에요. 보상은 주간 리그 메달 받기 한 번뿐이라 두 번 받지 않아요.</p></section>';
 }
 function hcNote() { return '<p class="muted" style="font-size:.8rem">🤝 동생 핸디캡: 하건이 점수는 ×' + HW.PROFILE_META.hagun.handicap + '로 계산해요. 지더라도 <b>개인 기록을 깨면</b> 보너스가 있어요!</p>'; }
 function viewDuel() {
@@ -2947,7 +3421,17 @@ function viewCoop() {
     '<div class="vs2">' + vcard('hajun', '🗡️', '내가 배운 한자에서 출제', false) + vcard('hagun', '🛡️', '내가 배운 한자에서 출제', false) + '</div>' +
     '<p class="muted">하준 → 하건 → 하준 … 차례로 ' + HW.ECON.coopQuestions + '문제! 정답마다 보스 체력 ' + HW.ECON.coopDamage + ' 감소. 체력 ' + HW.ECON.coopHP + '을 다 깎으면 <b>둘 다 듀오 카드 + ' + HW.ECON.coopWinCoins + '코인</b> (하루 1번).</p>' +
     '<p class="muted" style="font-size:.85rem">오늘 협동 성공: ' + HW.PROFILE_IDS.map(function (pid) { var d = data.profiles[pid].daily; return HW.PROFILE_META[pid].name + ' ' + (d.day === day && d.coopWin ? '✅' : '아직'); }).join(' · ') + '</p>' +
-    (ok ? '<div style="text-align:center"><button class="btn primary" data-act="mode" data-arg="coop">둘이 함께 시작!</button></div>' : '<p class="muted">둘 다 한자를 4개 이상 배우면 열려요.</p>') + '</section>';
+    (ok ? '<div style="text-align:center"><button class="btn primary" data-act="mode" data-arg="coop">둘이 함께 시작!</button></div>' : '<p class="muted">둘 다 한자를 4개 이상 배우면 열려요.</p>') + '</section>' + duoPanel();
+}
+/* 형제 협동 주간 게이지 + 듀오 레전드 도전권 */
+function duoPanel() {
+  var n = now(), p = P(), g = HW.duoGauge(data, HW.weekKey(n)), dc = HW.duoClaimable(data, current, n);
+  return '<section class="panel"><h2>🎫 형제 협동 게이지 <span class="sub">이번 주 ' + HW.weekKey(n) + '</span></h2>' + gaugeHTML(g) +
+    '<p class="muted small">둘의 이번 주 점수(XP + 미션 완료 ×' + HW.ECON.leagueMissionPts + ')를 합쳐 <b>' + g.goal + '점</b>을 채우면 형제 각자 <b>듀오 레전드 도전권</b> 1장! (최대 ' + HW.ECON.duoTicketMax + '장 보관)</p>' +
+    '<div class="row" style="align-items:center"><span class="ticket">🎫 내 도전권 ' + p.duo.tickets + '장</span><span class="muted small">사용 ' + p.duo.used + ' · 성공 ' + p.duo.wins + '</span>' +
+    (dc.length ? '<button class="btn green small" data-act="duo-claim">🎫 도전권 받기 (' + dc.length + ')</button>' : '') + '</div>' +
+    '<p class="muted small">🌟 레전드 도전: 배운 한자 ' + HW.ECON.legendQuestions + '문제 중 ' + HW.ECON.legendPass + '개 이상 맞히면 <b>듀오 레전드 카드</b>! (못 넘으면 위로 ' + HW.ECON.legendFailCoins + '코인) 끝까지 풀어야 도전권이 쓰여요.</p>' +
+    '<button class="btn primary" data-act="legend-start"' + (p.duo.tickets ? '' : ' disabled') + '>🌟 레전드 도전 시작</button></section>';
 }
 function viewGames() {
   var p = P(), sib = HW.siblingOf(current), ok = HW.learnedList(p).length >= 4;
@@ -2998,7 +3482,7 @@ function viewGame() {
 function finishGame(score) {
   var g = ui.game; if (!g || g.over) return;
   g.ev = HW.recordGame(data, current, g.kind, score, now()); g.over = true; save();
-  announce({ streakBonus: g.ev.streakBonus, mission: g.ev.mission, levelUp: g.ev.levelUp });
+  announce(evMsg(g.ev));
   renderHeader(); render();
 }
 
@@ -3019,6 +3503,7 @@ function viewParent() {
       '<h3>🏅 리그 · 메달</h3>' + kv('이번 주 리그', s.league.score + '점' + (s.league.leader === pid ? ' (1위)' : '') + ' · 미션 ' + s.league.missions + '회') +
       kv('메달', '🥇' + (m.leagueGold + m.contestGold) + ' 🥈' + (m.leagueSilver + m.contestSilver) + ' 🤝' + m.together + ' 🏆' + m.trophies + ' 🧩' + m.pieces) +
       kv('오늘의 대결', s.duel ? s.duel.c + '개 맞힘' : '아직') +
+      (function () { var q = data.profiles[pid], t = HW.titleOf(q); return kv('칭호', q.titles.length + '개' + (t ? ' · 대표 ' + t.icon + ' ' + esc(t.name) : '')) + kv('🧊 보호권 · 🎫 도전권', q.freezes + '개 · ' + q.duo.tickets + '장') + kv('진화 단계', esc(HW.evolutionInfo(q.xp).stage.name)); })() +
       '<h3>🃏 카드 수집</h3>' + kv('기본 카드', s.collection.owned + '/' + s.collection.total + ' (' + s.collection.pct + '%)') + kv('시즌 카드', s.season.owned + '/' + s.season.total) + kv('우주 기사단', s.space.owned + '/' + s.space.total) + kv('코인', s.coins) +
       '</section>';
   }).join('');
@@ -3245,7 +3730,19 @@ function viewSettings() {
     var ok = HW.costumeOK(p, co.id, day), seasonOff = co.season && !HW.activeSeasons(day).some(function (s) { return s.id === co.season; });
     if (seasonOff && p.costume !== co.id) return '';
     return '<button class="' + (p.costume === co.id ? 'on' : '') + '" data-act="costume" data-arg="' + co.id + '"' + (ok ? '' : ' disabled') + '>' + HW.avatarSVG(current, co.id) + esc(co.name) + '<span class="muted">' + (ok ? (co.season ? '시즌 한정' : '') : 'Lv.' + co.level + '부터') + '</span></button>';
-  }).join('') + '</div></section>';
+  }).join('') + '</div>' + (function () {
+    var evo = HW.evolutionInfo(p.xp);
+    return '<h3 style="margin:14px 0 6px">✨ 레벨업 진화 <span class="muted small">(의상 위에 목도리·빛검이 함께 보여요)</span></h3><div class="evo-row">' + HW.EVOLUTIONS.map(function (e, i) {
+      return '<div class="evo-step' + (i === evo.index ? ' on' : '') + (i > evo.index ? ' off' : '') + '">' + HW.avatarSVG(current, p.costume, i) + '<b>' + esc(e.name) + '</b><span class="muted">Lv.' + e.level + (i <= evo.index ? ' ✓' : '') + '</span></div>';
+    }).join('') + '</div><p class="muted small">' + (evo.next ? '다음 진화 「' + esc(evo.next.name) + '」까지 ' + evo.levelsLeft + '레벨 남았어요.' : '최고 단계예요!') + '</p>';
+  })() + '</section>';
+  var titles = '<section class="panel"><h2>🏷️ 칭호 <span class="sub">기록으로 얻는 이름표 · 대표 칭호는 홈과 시상식에 보여요</span></h2><div class="title-list">' +
+    '<button class="' + (!p.title ? 'on' : '') + '" data-act="title-set" data-arg="">자동 (처음 얻은 칭호)</button>' +
+    HW.TITLES.map(function (t) {
+      var has = p.titles.indexOf(t.id) >= 0;
+      return '<button class="' + (p.title === t.id ? 'on' : '') + (has ? '' : ' off') + '" data-act="title-set" data-arg="' + t.id + '"' + (has ? '' : ' disabled') + ' aria-label="' + esc(t.name + (has ? ' 획득' : ' 미획득') + ' · ' + t.desc) + '">' +
+        t.icon + ' <b>' + esc(t.name) + '</b><small>' + esc(t.desc) + (has ? ' ✓' : '') + '</small></button>';
+    }).join('') + '</div><p class="muted small">얻은 칭호 ' + p.titles.length + '/' + HW.TITLES.length + '개</p></section>';
   var artCards = HW.SEASON_CARDS.concat(HW.CARDS.filter(function (c) { return c.owner === current || c.owner === 'duo'; }));
   var art = '<section class="panel"><h2>🎨 내 그림 카드 <span class="sub">직접 그린 그림으로 카드 그림 바꾸기</span></h2>' +
     '<p class="muted" style="margin-top:0;font-size:.85rem">종이에 그린 캐릭터를 사진으로 찍거나 그림 앱으로 그려서 올리면, 고른 카드의 그림이 바뀌어요. 시즌 카드에 쓰기 좋아요. (이 기기에서 작게 줄여 저장하고, 동기화되면 형제 패드에도 보여요)</p>' +
@@ -3254,9 +3751,9 @@ function viewSettings() {
     }).join('') + '</select></div>' +
     '<div class="row"><label class="btn primary" style="cursor:pointer">그림 고르기<input type="file" id="artFile" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn" data-act="art-clear">원래 그림으로</button></div>' +
     '<p class="muted" style="font-size:.8rem">내가 바꾼 카드: ' + (Object.keys(p.art).map(function (id) { return esc(HW.ALL_CARD_MAP[id].name); }).join(', ') || '없음') + '</p></section>';
-  return syncPanel() + '<section class="panel"><h2>👤 프로필</h2><div class="row"><div style="width:64px">' + avatar(current) + '</div><div style="flex:1"><b>' + HW.PROFILE_META[current].name + '</b> (' + HW.PROFILE_META[current].role + ') · Lv.' + lv.level + ' · XP ' + p.xp + '<br><span class="muted" style="font-size:.85rem">코인 ' + p.coins + ' · 최고 연속 ' + p.bestStreak + '일 · 퀴즈 ' + p.stats.quizCorrect + '/' + p.stats.quizTotal + ' 정답 · 쓰기 ' + p.stats.writes + '번 · 카드팩 ' + p.stats.packs + '개</span></div></div>' +
+  return syncPanel() + '<section class="panel"><h2>👤 프로필</h2><div class="row"><div style="width:64px">' + avatar(current) + '</div><div style="flex:1">' + titleChip(current) + '<b>' + HW.PROFILE_META[current].name + '</b> (' + HW.PROFILE_META[current].role + ') · Lv.' + lv.level + ' · XP ' + p.xp + ' · 🧊 보호권 ' + p.freezes + '<br><span class="muted" style="font-size:.85rem">코인 ' + p.coins + ' · 최고 연속 ' + p.bestStreak + '일 · 퀴즈 ' + p.stats.quizCorrect + '/' + p.stats.quizTotal + ' 정답 · 쓰기 ' + p.stats.writes + '번 · 카드팩 ' + p.stats.packs + '개</span></div></div>' +
     '<div class="row" style="margin-top:10px">' + HW.PROFILE_IDS.map(function (pid) { return '<button class="btn small' + (pid === current ? ' blue' : '') + '" data-act="profile" data-arg="' + pid + '">' + HW.PROFILE_META[pid].name + '(으)로 바꾸기</button>'; }).join('') +
-    '<button class="btn small green" data-act="profile" data-arg="parent">👪 부모 보기</button></div></section>' + costumes + art +
+    '<button class="btn small green" data-act="profile" data-arg="parent">👪 부모 보기</button></div></section>' + costumes + titles + art +
     backupPanel() +
     '<section class="panel"><h2>🔊 소리</h2><div class="toggle"><span>효과음</span><button class="btn small" data-act="sound-toggle">' + (prefs.sound ? '켜짐' : '꺼짐') + '</button></div></section>' +
     '<footer class="credit">한자 월드 v2 · 글코 제작 · 한국어문회 8급~7급 ' + HW.HANJA.length + '자<br>캐릭터와 카드 그림은 모두 이 사이트를 위해 새로 그린 SVG예요.</footer>';
@@ -3340,6 +3837,28 @@ var ACTS = {
   'arena-tab': function (a) { ui.arenaTab = a; render(); },
   'list-grade': function (a) { ui.listGrade = a; render(); },
   'map-study': function (a) { ui.listGrade = a; ui.learnTab = 'list'; go('learn'); },
+  /* 모험 지도 노드: 열린 급수 → 급수별 한자, 잠긴 급수 → 기존 해금 규칙 안내만 (해금 로직은 gradeUnlocked 그대로) */
+  'map-node': function (a) {
+    var nd = HW.mapNodes(P()).filter(function (x) { return x.id === a; })[0]; if (!nd) return;
+    if (nd.state === 'locked' || nd.state === 'roadmap') { toast(HW.mapLockMsg(nd)); beep('bad'); return; }
+    ACTS['map-study'](a);
+  },
+  'chest-open': function () {
+    var r = HW.openChest(data, current, Math.random, now());
+    if (!r.ok) { toast(r.error === 'opened' ? '오늘 보물상자는 이미 열었어요' : '오늘 미션을 끝내면 보물상자가 나타나요'); return; }
+    save(); beep('legend');
+    toast('🎁 보물상자: ' + chestText({ r: r.kind, n: r.n, id: r.card && r.card.id }) + (r.trophies ? ' · 🏆 트로피 +' + r.trophies : ''), true);
+    announce({ levelUp: r.levelUp, evolved: r.evolved });
+    renderHeader(); render();
+  },
+  'duo-claim': function () {
+    var r = HW.claimDuoTicket(data, current, now());
+    if (r.ok) { save(); toast(r.tickets ? '🎫 듀오 레전드 도전권 +' + r.tickets + '장!' : '🎫 도전권 보관함이 가득 차서 더 받지 못했어요 (최대 ' + HW.ECON.duoTicketMax + '장)', true); beep('legend'); }
+    render();
+  },
+  'legend-start': function () { leaveActivity(); ui.arenaTab = 'coop'; startMode('legend'); go('arena'); },
+  'award-week': function (a) { ui.awardWeek = a; render(); },
+  'title-set': function (a) { if (HW.setTitle(data, current, a || '', now())) { save(); toast(a ? '🏷️ 대표 칭호를 바꿨어요' : '🏷️ 대표 칭호: 자동'); } render(); },
   'study': function (a, el) {
     var l = el.dataset.list || '', list = l === 'mission' ? HW.missionStatus(data, current, now()).chars
       : l.indexOf('grade:') === 0 && HW.GRADE_MAP[l.slice(6)] ? HW.GRADE_MAP[l.slice(6)].chars.slice() : HW.HANJA_ORDER.slice();
@@ -3353,7 +3872,7 @@ var ACTS = {
   'learn-mark': function (a) {
     var ev = HW.learnChar(data, current, a, now()); save(); beep('good');
     toast((ev.newLearn ? '새 한자 ' : '복습 ') + a + ' 완료! XP +' + (ev.xp || 0));
-    announce({ streakBonus: ev.streakBonus, mission: ev.mission, levelUp: ev.levelUp });
+    announce(evMsg(ev));
     var st = ui.study, p = P();
     if (st) { for (var i = 1; i <= st.list.length; i++) { var j = (st.idx + i) % st.list.length; if (p.daily.studied.indexOf(st.list[j]) < 0) { st.idx = j; break; } } }
     render();

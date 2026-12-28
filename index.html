@@ -119,8 +119,8 @@ nav.bottom button.on .ic{transform:translateY(-2px) scale(1.12)}
 /* 보스 */
 .boss-wrap{display:flex;gap:12px;align-items:center}
 .boss-wrap svg{width:110px;height:110px;flex:none}
-.boss-wrap.hit svg{animation:shake .4s}
-@keyframes shake{20%{transform:translateX(-6px) rotate(-4deg)}40%{transform:translateX(6px) rotate(4deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.boss-wrap.hit svg{animation:hitFlash .4s}
+@keyframes hitFlash{30%{filter:brightness(1.8)}}
 .hpbar{height:20px;border-radius:99px;background:#fee2e2;overflow:hidden;display:flex;border:2px solid #fecaca}
 .hpbar i{display:block;height:100%}
 .contrib{display:flex;height:10px;border-radius:99px;overflow:hidden;margin-top:6px;background:#eee}
@@ -287,8 +287,8 @@ table.odds td,table.odds th{padding:6px;border-bottom:1px solid var(--line);text
 .pack-stage{text-align:center;color:#fff;width:100%;max-width:900px}
 .pack-stage .sealed{width:200px;height:260px;margin:0 auto;display:block;animation:float 1.6s ease-in-out infinite}
 .pack-stage .sealed.tear{animation:tear .7s forwards}
-@keyframes float{50%{transform:translateY(-10px) rotate(2deg)}}
-@keyframes tear{30%{transform:scale(1.1) rotate(-6deg)}60%{transform:scale(1.15) rotate(6deg)}100%{transform:scale(1.6);opacity:0;filter:brightness(3)}}
+@keyframes float{50%{transform:translateY(-8px)}}
+@keyframes tear{40%{transform:scale(1.12)}100%{transform:scale(1.6);opacity:0;filter:brightness(3)}}
 .reveal{display:grid;gap:12px;justify-content:center;margin:12px auto}
 .reveal.one{grid-template-columns:min(240px,70vw)}
 .reveal.many{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));max-width:820px}
@@ -1173,7 +1173,10 @@ function emptyDaily(day) { return { day: day || '', missionChars: [], studied: [
 function defaultDuo() { return { weeks: [], tickets: 0, used: 0, wins: 0 }; }
 function defaultMedals() { return { leagueGold: 0, leagueSilver: 0, together: 0, contestGold: 0, contestSilver: 0, pieces: 0, trophies: 0 }; }
 var BEST_KEYS = ['fishing', 'memory', 'timeattack', 'duel', 'week'];
-var WEEKS_KEEP = 10, DUELS_KEEP = 21, CONTESTS_KEEP = 20, INBOX_KEEP = 20;
+var WEEKS_KEEP = 10, DUELS_KEEP = 21, CONTESTS_KEEP = 20, INBOX_KEEP = 20, COINLOG_KEEP = 30, CHEER_DAYS_KEEP = 14;
+/* 이 기기 ID (코인 장부 칸 이름). 화면 스크립트가 localStorage 값으로 setDeviceId 해 줌 */
+var DEVICE_RE = /^[a-z0-9]{1,16}$/, DEVICE_ID = 'local';
+function setDeviceId(id) { if (DEVICE_RE.test(String(id))) DEVICE_ID = String(id); return DEVICE_ID; }
 function defaultProfile(pid) {
   return { id: pid, xp: 0, coins: 0, learned: {}, cards: {}, streak: 0, bestStreak: 0, lastDay: '',
     daily: emptyDaily(''), writing: {}, bossDamage: 0, bossClaimed: 0,
@@ -1182,6 +1185,9 @@ function defaultProfile(pid) {
     costume: 'basic', art: {},
     /* 동기부여: 연속 보호권 · 보물상자 · 칭호 · 듀오 도전권 (구버전 데이터에 없으면 이 기본값) */
     freezes: 0, freezeDays: [], chests: {}, titles: [], title: '', duo: defaultDuo(),
+    /* 코인 장부: 기기별 누적 번 코인(e)·쓴 코인(s). 두 기기에서 따로 벌고 써도 병합 때 소실되지 않게 함.
+       장부 밖 기본값(base) = coins − Σ(e − s) 는 저장하지 않고 계산. cheerDays = 응원 코인을 받은 날(하루 1회 제한) */
+    coinLog: {}, cheerDays: [],
     updatedAt: 0 };
 }
 function createDefaultData() {
@@ -1266,6 +1272,12 @@ function normalizeProfile(pid, src) {
   if (Array.isArray(src.titles)) p.titles = TITLES.map(function (t) { return t.id; }).filter(function (id) { return src.titles.indexOf(id) >= 0; });
   p.title = TITLE_MAP[src.title] && p.titles.indexOf(src.title) >= 0 ? src.title : '';
   var duo = obj(src.duo);
+  var log = obj(src.coinLog);
+  Object.keys(log).sort().slice(0, COINLOG_KEEP).forEach(function (k) {
+    var e = log[k]; if (!DEVICE_RE.test(k) || !e || typeof e !== 'object') return;
+    p.coinLog[k] = { e: nonNegInt(e.e), s: nonNegInt(e.s) };
+  });
+  if (Array.isArray(src.cheerDays)) p.cheerDays = src.cheerDays.filter(function (k, i, a) { return isDay(k) && a.indexOf(k) === i; }).sort().slice(-CHEER_DAYS_KEEP);
   p.duo = { weeks: Array.isArray(duo.weeks) ? duo.weeks.filter(function (w, i, a) { return isDay(w) && a.indexOf(w) === i; }).sort().slice(-30) : [],
     tickets: nonNegInt(duo.tickets, ECON.duoTicketMax), used: nonNegInt(duo.used), wins: nonNegInt(duo.wins) };
   return p;
@@ -1289,13 +1301,80 @@ function touch(data, p, now) {
   p.updatedAt = Math.max(t, p.updatedAt + 1);
   data.updatedAt = Math.max(data.updatedAt || 0, p.updatedAt);
 }
-/* 형제 데이터 병합: 프로필별로 최근 수정(updatedAt)이 큰 쪽 우선, 같으면 a(로컬) 우선 */
+/* 형제 데이터 병합 — 필드 단위. 학습 기록은 합집합/최댓값, 응원은 합집합, 코인은 기기별 장부로 소실 없이.
+   취향·소모품(의상·칭호 선택·보호권·도전권 개수)만 최근 수정(updatedAt)이 큰 쪽, 같으면 a(로컬) 쪽 */
+function mergeMap(dst, src, fn) {
+  Object.keys(src || {}).forEach(function (k) { dst[k] = Object.prototype.hasOwnProperty.call(dst, k) ? fn(dst[k], src[k]) : clone(src[k]); });
+  return dst;
+}
+function maxOf(x, y) { return Math.max(x || 0, y || 0); }
+function minPos(x, y) { return x > 0 && y > 0 ? Math.min(x, y) : (x || y || 0); }
+function unionDays(x, y) { return (x || []).concat(y || []).filter(function (k, i, a) { return a.indexOf(k) === i; }).sort(); }
+function maxFields(x, y) { var o = clone(x); Object.keys(y).forEach(function (k) { if (typeof y[k] === 'number') o[k] = maxOf(x[k], y[k]); }); return o; }
+function isPristine(p) { return !p.updatedAt && !p.xp && !p.coins && !Object.keys(p.learned).length && !p.inbox.length && !Object.keys(p.coinLog).length; }
+function mergeProfile(pid, pa, pb) {
+  if (isPristine(pb)) return clone(pa);
+  if (isPristine(pa)) return clone(pb);
+  var first = pb.updatedAt > pa.updatedAt ? pb : pa, other = first === pa ? pb : pa, o = clone(first);
+  o.xp = maxOf(pa.xp, pb.xp);
+  /* 코인: base(장부 밖 금액)는 큰 쪽, 장부는 기기별 최댓값 → 각 기기에서 번/쓴 코인이 모두 반영 */
+  var baseA = pa.coins - coinLogSum(pa), baseB = pb.coins - coinLogSum(pb);
+  mergeMap(o.coinLog, other.coinLog, function (x, y) { return { e: maxOf(x.e, y.e), s: maxOf(x.s, y.s) }; });
+  o.coins = Math.max(0, Math.max(baseA, baseB) + coinLogSum(o));
+  mergeMap(o.learned, other.learned, function (x, y) { return x && y ? (x < y ? x : y) : (x || y); });
+  mergeMap(o.cards, other.cards, function (x, y) { return { n: maxOf(x.n, y.n), at: minPos(x.at, y.at), isNew: x.isNew && y.isNew }; });
+  /* 연속일수: 마지막 공부일이 늦은 쪽, 같으면 큰 값 */
+  if (other.lastDay > o.lastDay) { o.lastDay = other.lastDay; o.streak = other.streak; }
+  else if (other.lastDay === o.lastDay) o.streak = maxOf(o.streak, other.streak);
+  o.bestStreak = Math.max(maxOf(pa.bestStreak, pb.bestStreak), o.streak);
+  if (other.daily.day > o.daily.day) o.daily = clone(other.daily);
+  else if (other.daily.day === o.daily.day) {
+    var d = o.daily, e = other.daily;
+    o.daily = maxFields(d, e);
+    o.daily.studied = d.studied.concat(e.studied.filter(function (c) { return d.studied.indexOf(c) < 0; }));
+    o.daily.missionChars = d.missionChars.length >= e.missionChars.length ? d.missionChars.slice() : e.missionChars.slice();
+    o.daily.missionClaimed = d.missionClaimed || e.missionClaimed; o.daily.coopWin = d.coopWin || e.coopWin;
+  }
+  mergeMap(o.writing, other.writing, maxOf);
+  o.bossDamage = maxOf(pa.bossDamage, pb.bossDamage); o.bossClaimed = maxOf(pa.bossClaimed, pb.bossClaimed);
+  o.stats = maxFields(o.stats, other.stats);
+  mergeMap(o.srs, other.srs, function (x, y) {
+    var nx = x.ok + x.bad, ny = y.ok + y.bad;
+    return clone(ny > nx || (ny === nx && y.due > x.due) ? y : x);
+  });
+  mergeMap(o.weeks, other.weeks, maxFields);
+  mergeMap(o.best, other.best, maxOf);
+  mergeMap(o.speed, other.speed, function (x, y) { return { best: minPos(x.best, y.best), runs: maxOf(x.runs, y.runs), perfect: maxOf(x.perfect, y.perfect) }; });
+  function pickEntry(x, y) {
+    var w = (y.claimed && !x.claimed) || (y.claimed === x.claimed && (y.n > x.n || (y.n === x.n && y.c > x.c))) ? y : x, r = clone(w);
+    r.claimed = x.claimed || y.claimed; return r;
+  }
+  mergeMap(o.duels, other.duels, pickEntry);
+  mergeMap(o.contests, other.contests, pickEntry);
+  /* 메달: 조각→트로피 변환이 있으므로 조각 총량(트로피×N+조각)으로 합침 */
+  var ma = pa.medals, mb = pb.medals, N = ECON.piecesPerTrophy;
+  o.medals = maxFields(ma, mb);
+  var tot = Math.max(ma.trophies * N + ma.pieces, mb.trophies * N + mb.pieces);
+  o.medals.trophies = maxOf(ma.trophies, mb.trophies); o.medals.pieces = Math.max(0, tot - o.medals.trophies * N);
+  o.leagueClaimed = unionDays(pa.leagueClaimed, pb.leagueClaimed);
+  /* 응원 메시지: id 기준 합집합, 읽음은 어느 한쪽이라도 읽었으면 읽음 */
+  var byId = {};
+  function mkey(m) { return m.id || ('@' + m.at + '|' + m.from + '|' + m.msg); }
+  o.inbox.forEach(function (m) { byId[mkey(m)] = m; });
+  other.inbox.forEach(function (m) { var k = mkey(m); if (byId[k]) byId[k].read = byId[k].read || m.read; else { var c = clone(m); byId[k] = c; o.inbox.push(c); } });
+  o.inbox.sort(function (x, y) { return x.at - y.at; });
+  o.cheerDays = unionDays(pa.cheerDays, pb.cheerDays);
+  mergeMap(o.art, other.art, function (x) { return x; });
+  o.freezeDays = unionDays(pa.freezeDays, pb.freezeDays);
+  mergeMap(o.chests, other.chests, function (x) { return x; });
+  o.titles = o.titles.concat(other.titles.filter(function (t) { return o.titles.indexOf(t) < 0; }));
+  o.duo = { weeks: unionDays(pa.duo.weeks, pb.duo.weeks), tickets: first.duo.tickets, used: maxOf(pa.duo.used, pb.duo.used), wins: maxOf(pa.duo.wins, pb.duo.wins) };
+  o.updatedAt = maxOf(pa.updatedAt, pb.updatedAt);
+  return normalizeProfile(pid, o);
+}
 function mergeData(a, b) {
   var A = normalizeData(a), B = normalizeData(b), out = createDefaultData();
-  PROFILE_IDS.forEach(function (pid) {
-    var pa = A.profiles[pid], pb = B.profiles[pid];
-    out.profiles[pid] = clone(pb.updatedAt > pa.updatedAt ? pb : pa);
-  });
+  PROFILE_IDS.forEach(function (pid) { out.profiles[pid] = mergeProfile(pid, A.profiles[pid], B.profiles[pid]); });
   out.updatedAt = Math.max(A.updatedAt, B.updatedAt);
   return out;
 }
@@ -1352,7 +1431,12 @@ function checkIn(p, now) {
   addCoins(p, bonus); p.daily.streakBonus = bonus;
   return bonus;
 }
-function addCoins(p, n) { p.coins += n; p.stats.coinsEarned += n; }
+/* 모든 코인 변화는 장부를 거친다 (병합 때 기기별로 합산) */
+function coinEntry(p) { if (!p.coinLog) p.coinLog = {}; return p.coinLog[DEVICE_ID] || (p.coinLog[DEVICE_ID] = { e: 0, s: 0 }); }
+function gainCoins(p, n) { n = nonNegInt(n); if (!n) return; coinEntry(p).e += n; p.coins += n; }
+function spendCoins(p, n) { n = nonNegInt(n); if (!n) return; coinEntry(p).s += n; p.coins -= n; }
+function addCoins(p, n) { gainCoins(p, n); p.stats.coinsEarned += nonNegInt(n); }
+function coinLogSum(p) { var t = 0; Object.keys(p.coinLog || {}).forEach(function (k) { t += p.coinLog[k].e - p.coinLog[k].s; }); return t; }
 function missionStatusOf(p) {
   var d = p.daily;
   var learnDone = d.missionChars.filter(function (c) { return d.studied.indexOf(c) >= 0; }).length;
@@ -1449,6 +1533,7 @@ function findSentWord(sent, ch) {
 var OPTION_TYPES = ['h2m', 'm2h', 'w2r', 's2w', 'blank', 'find'];
 var QUIZ_TYPES = OPTION_TYPES.concat(['build', 'match']);
 var FAST_TYPES = ['h2m', 'm2h', 'w2r', 'blank'];
+var HANZI_RE = /[\u3400-\u9fff\uf900-\ufaff]/g;
 var TYPE_WEIGHTS = { h2m: 2, m2h: 2, w2r: 2, s2w: 3, blank: 3, find: 3, build: 2, match: 1 };
 function generateQuiz(learned, n, rng, opts) {
   rng = rng || Math.random; opts = opts || {};
@@ -1462,7 +1547,11 @@ function generateQuiz(learned, n, rng, opts) {
   var types = (opts.types || QUIZ_TYPES).filter(function (t) { return TYPE_WEIGHTS[t]; });
   var bag = []; types.forEach(function (t) { for (var i = 0; i < TYPE_WEIGHTS[t]; i++) bag.push(t); });
   function others(target, k, avoid) { return shuffle(pool.filter(function (c) { return c !== target && (!avoid || avoid.indexOf(c) < 0); }), rng).slice(0, k); }
-  function pickSent(t) { var H = HANJA_MAP[t], s = H.sents[Math.floor(rng() * H.sents.length)]; return { s: s, f: findSentWord(s, t) }; }
+  /* 아직 안 배운 한자가 보이지 않게: 낱말·예문 속 한자가 모두 출제 범위(pool) 안에 있는 것만 쓴다. 없으면 다른 유형으로 바꿈 */
+  function known(str) { return (String(str).match(HANZI_RE) || []).every(function (c) { return pool.indexOf(c) >= 0; }); }
+  function knownSents(t) { return HANJA_MAP[t].sents.filter(function (s) { return known(s) && findSentWord(s, t); }); }
+  function knownWords(c) { return HANJA_MAP[c].words.filter(function (w) { return known(w.w); }); }
+  function pickSent(t) { var l = knownSents(t); if (!l.length) return { s: '', f: null }; var s = l[Math.floor(rng() * l.length)]; return { s: s, f: findSentWord(s, t) }; }
   function build(type, t) {
     var H = HANJA_MAP[t], opts, ans, q, ps;
     if (type === 'blank') {
@@ -1504,7 +1593,8 @@ function generateQuiz(learned, n, rng, opts) {
       opts = [{ label: t, char: t }].concat(others(t, 3).map(function (c) { return { label: c, char: c }; }));
       q = { prompt: hunum(t), promptKind: 'text', ask: '알맞은 한자를 골라요', optKind: 'hanja' };
     } else if (type === 'w2r') {
-      var w = H.words[Math.floor(rng() * H.words.length)];
+      var kw = knownWords(t); if (!kw.length) return build('h2m', t);
+      var w = kw[Math.floor(rng() * kw.length)];
       var used = [w.r]; opts = [{ label: w.r, char: t }];
       shuffle(pool.filter(function (c) { return c !== t; }), rng).forEach(function (c) {
         if (opts.length >= 4) return;
@@ -1514,12 +1604,12 @@ function generateQuiz(learned, n, rng, opts) {
       if (opts.length < 4) return build('h2m', t);
       q = { prompt: w.w, promptKind: 'hanja', ask: '이 낱말은 어떻게 읽을까요?', optKind: 'text', meaning: w.m };
     } else {
-      var s = H.sents[Math.floor(rng() * H.sents.length)], f = findSentWord(s, t);
+      var sp = pickSent(t), s = sp.s, f = sp.f;
       if (!f) return build('m2h', t);
       var usedW = [f.hanja]; opts = [{ label: f.hanja, char: t }];
       shuffle(pool.filter(function (c) { return c !== t; }), rng).forEach(function (c) {
         if (opts.length >= 4) return;
-        var cand = shuffle(HANJA_MAP[c].words, rng).filter(function (x) { return usedW.indexOf(x.w) < 0 && x.w.indexOf(t) < 0; })[0];
+        var cand = shuffle(knownWords(c), rng).filter(function (x) { return usedW.indexOf(x.w) < 0 && x.w.indexOf(t) < 0; })[0];
         if (cand) { usedW.push(cand.w); opts.push({ label: cand.w, char: c }); }
       });
       if (opts.length < 4) return build('m2h', t);
@@ -1655,7 +1745,7 @@ function openPacks(data, pid, count, rng, now, kind) {
   if (!packOpen(kind, dayKey(now))) return { ok: false, error: 'season' };
   var p = getProfile(data, pid), cards = packPool(kind);
   if (p.coins < price) return { ok: false, error: 'coins', need: price - p.coins };
-  p.coins -= price;
+  spendCoins(p, price);
   var results = [], dupCoins = 0, hasRare = false;
   for (var i = 0; i < count; i++) {
     var c = (count === 11 && i === count - 1 && !hasRare) ? drawCard(rng, true, cards) : drawCard(rng, false, cards);
@@ -1665,7 +1755,7 @@ function openPacks(data, pid, count, rng, now, kind) {
     else p.cards[c.id] = { n: 1, at: now.getTime(), isNew: true };
     results.push(r);
   }
-  p.coins += dupCoins; p.stats.dupCoins += dupCoins; p.stats.packs += count;
+  gainCoins(p, dupCoins); p.stats.dupCoins += dupCoins; p.stats.packs += count;
   touch(data, p, now);
   return { ok: true, kind: kind, cost: price, results: results, dupCoins: dupCoins, newCount: results.filter(function (r) { return !r.dup; }).length };
 }
@@ -1977,9 +2067,10 @@ function recordCoop(data, res, rng, now) {
 
 /* ---------- 부모 보기 (읽기 전용 요약 — 데이터를 바꾸지 않음) / 응원 메시지 ---------- */
 function parentSummary(data, pid, now) {
-  var p = getProfile(data, pid), day = dayKey(now), wk = weekKey(day), w = p.weeks[wk], st = leagueStanding(data, wk);
+  var p = getProfile(data, pid), day = dayKey(now), wk = weekKey(day), w = p.weeks[wk], st = leagueStanding(data, wk), si = streakInfo(p, now);
   return { pid: pid, name: PROFILE_META[pid].name, role: PROFILE_META[pid].role, level: levelInfo(p.xp).level, xp: p.xp, coins: p.coins,
-    streak: p.streak, bestStreak: p.bestStreak, lastDay: p.lastDay, learned: learnedList(p).length,
+    /* 연속일수는 화면과 같은 규칙(streakInfo: 끊긴 연속은 0, 보호권으로 이어질 연속은 유지) */
+    streak: si.streak, streakAlive: si.alive, studiedToday: si.studiedToday, bestStreak: si.best, lastDay: p.lastDay, learned: learnedList(p).length,
     grade: currentGrade(p), grades: gradeProgress(p),
     mission: p.daily.day === day ? missionStatusOf(p) : null,
     accuracy: pctOf(p.stats.quizCorrect, p.stats.quizTotal), weekAccuracy: w ? pctOf(w.qc, w.qt) : null,
@@ -1994,12 +2085,26 @@ function sendCheer(data, pid, msg, coins, from, now) {
   var p = getProfile(data, pid);
   msg = String(msg || '').replace(/\s+/g, ' ').trim().slice(0, 80); coins = nonNegInt(coins, ECON.cheerMax);
   if (!msg && !coins) return { ok: false, error: 'empty' };
+  /* 응원 코인은 아이당 하루 1번만 (cheerDays 는 동기화 때 합집합 → 다른 부모 기기에서 준 것도 셈) */
+  var today = dayKey(now), coinBlocked = false;
+  if (coins && p.cheerDays.indexOf(today) >= 0) { coins = 0; coinBlocked = true; if (!msg) return { ok: false, error: 'coin-daily', coinBlocked: true }; }
   var m = { id: 'm' + now.getTime().toString(36) + (p.inbox.length % 100), from: String(from || '부모님').slice(0, 10), msg: msg, coins: coins, at: now.getTime(), read: false };
   p.inbox.push(m); if (p.inbox.length > INBOX_KEEP) p.inbox = p.inbox.slice(-INBOX_KEEP);
-  if (coins) addCoins(p, coins);
+  if (coins) { addCoins(p, coins); p.cheerDays.push(today); p.cheerDays = p.cheerDays.slice(-CHEER_DAYS_KEEP); }
   touch(data, p, now);
-  return { ok: true, message: m };
+  return { ok: true, message: m, coinBlocked: coinBlocked };
 }
+function cheerCoinGivenToday(p, now) { return p.cheerDays.indexOf(dayKey(now)) >= 0;
+}
+/* 부모 잠금: PIN 이 없으면 아이가 풀기 어려운 계산 문제 (두 자리 × 한 자리 + 두 자리). hard = PIN 잊었을 때 */
+function parentGateProblem(rng, hard) {
+  rng = rng || Math.random;
+  function r(a, b) { return a + Math.floor(rng() * (b - a + 1)); }
+  if (hard) { var x = r(120, 480), y = r(13, 29); return { text: x + ' × ' + y, answer: x * y }; }
+  var a = r(13, 49), b = r(6, 9), c = r(11, 39);
+  return { text: a + ' × ' + b + ' + ' + c, answer: a * b + c };
+}
+function pinHash(pin) { return 'p' + hashStr('hanja-world-pin:' + String(pin)).toString(36); }
 function readInbox(data, pid, now) {
   var p = getProfile(data, pid), n = 0;
   p.inbox.forEach(function (m) { if (!m.read) { m.read = true; n++; } });
@@ -2632,7 +2737,8 @@ root.HW = {
   coopQuestions: coopQuestions, recordCoop: recordCoop,
   THEME_HERO_ART: THEME_HERO_ART, THEME_HERO_CARDS: THEME_HERO_CARDS, themeHeroCard: themeHeroCard, RARITY_RANK: RARITY_RANK,
   /* 부모 / 시즌 / 이벤트 / 의상 / 그림 카드 */
-  parentSummary: parentSummary, sendCheer: sendCheer, readInbox: readInbox,
+  parentSummary: parentSummary, sendCheer: sendCheer, readInbox: readInbox, cheerCoinGivenToday: cheerCoinGivenToday,
+  mergeProfile: mergeProfile, setDeviceId: setDeviceId, coinLogSum: coinLogSum, hashStr: hashStr, parentGateProblem: parentGateProblem, pinHash: pinHash,
   SEASONS: SEASONS, SEASON_CARDS: SEASON_CARDS, SPACE_CARDS: SPACE_CARDS, SPACE_SCENES: SPACE_SCENES, CARD_SETS: CARD_SETS, THEME_NAMES: THEME_NAMES,
   setCards: setCards, PACKS: PACKS, packOpen: packOpen, packPool: packPool, robeSVG: robeSVG, planetSVG: planetSVG, ALL_CARDS: ALL_CARDS, ALL_CARD_MAP: ALL_CARD_MAP, EVENTS: EVENTS, activeEvents: activeEvents,
   activeSeasons: activeSeasons, COSTUMES: COSTUMES, COSTUME_MAP: COSTUME_MAP, costumeOK: costumeOK, setCostume: setCostume,
@@ -2661,8 +2767,14 @@ var ROUTES = ['home', 'learn', 'arena', 'map', 'cards', 'settings'];
 var ui = { learnTab: 'mission', cardsTab: 'shop', binderOwner: 'hajun', binderRarity: 'all', binderSub: 'all', binderPage: 0,
   run: null, game: null, study: null, writeChar: null, pack: null, syncMsg: '', arenaTab: 'duel', listGrade: 'g8',
   strokeMode: false, cheerTo: 'hajun', cheerCoins: 0, awardWeek: 'auto' };
-var prefs = { sound: true, parentName: '엄마' };
+var prefs = { sound: true, parentName: '엄마', parentPin: '' };
+var DEVICE = 'hanjaWorld.device';
+/* 부모 잠금: 부모 보기에 들어갈 때마다 확인 (PIN 이 있으면 PIN, 없으면 계산 문제). 화면을 떠나면(앱 전환) 다시 잠김 */
+var parentUnlocked = false, gate = null, gateMode = 'math';
 function isParent() { return current === 'parent'; }
+function newGate(mode) { gateMode = mode || (prefs.parentPin ? 'pin' : 'math'); gate = gateMode === 'pin' ? null : HW.parentGateProblem(Math.random, gateMode === 'forgot'); }
+function lockParent() { parentUnlocked = false; gate = null; }
+function savePrefs() { lsSet(PREFS, JSON.stringify(prefs)); }
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
 /* 얼굴이 나오는 모든 곳(프로필 고르기·형제 대결 보드·지도 '나'·시상식·부모 보기 등)은 얼굴 그림 아바타 */
 function avatar(pid) { var p = data.profiles[pid]; return HW.avatarSVG(pid, p.costume, HW.evolutionInfo(p.xp).index, true); }
@@ -2678,7 +2790,12 @@ function load() {
   try {
     var p = JSON.parse(lsGet(PREFS) || '{}'); if (typeof p.sound === 'boolean') prefs.sound = p.sound;
     if (p.parentName === '엄마' || p.parentName === '아빠') prefs.parentName = p.parentName;
+    if (typeof p.parentPin === 'string' && /^p[0-9a-z]{1,10}$/.test(p.parentPin)) prefs.parentPin = p.parentPin;
   } catch (e) {}
+  /* 코인 장부용 기기 ID (기기마다 한 번 만들어 저장) */
+  var dev = lsGet(DEVICE);
+  if (!/^[a-z0-9]{1,16}$/.test(dev || '')) { dev = ('d' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)).replace(/[^a-z0-9]/g, '').slice(0, 16); lsSet(DEVICE, dev); }
+  HW.setDeviceId(dev);
 }
 function save() {
   if (!lsSet(KEY, JSON.stringify(data))) toast('이 기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.');
@@ -3627,6 +3744,28 @@ function finishGame(score) {
   renderHeader(); render();
 }
 
+/* ---------- 부모 잠금 화면 ---------- */
+function viewParentLock() {
+  if (!gate && gateMode !== 'pin') newGate();
+  if (gateMode === 'pin' && !prefs.parentPin) newGate('math');
+  if (gateMode === 'math' && prefs.parentPin) newGate('pin');
+  var kids = HW.PROFILE_IDS.map(function (pid) { return '<button class="btn" data-act="profile" data-arg="' + pid + '">' + HW.PROFILE_META[pid].name + ' 화면으로</button>'; }).join('');
+  var body = gateMode === 'pin'
+    ? '<p>부모님이 정한 <b>PIN</b>을 넣어 주세요.</p><div class="field"><label for="gateAns">PIN (숫자 4~6자리)</label><input id="gateAns" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>'
+    : '<p>' + (gateMode === 'forgot' ? 'PIN을 잊었다면 이 계산을 풀면 PIN이 지워져요.' : '부모님 확인 문제예요.') + '</p><p class="hanja" style="font-size:1.6rem;margin:6px 0"><b>' + gate.text + ' = ?</b></p>' +
+      '<div class="field"><label for="gateAns">답</label><input id="gateAns" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"></div>';
+  return '<section class="panel" style="max-width:460px;margin:0 auto"><h2>🔒 부모 보기 잠금</h2>' + body +
+    '<div class="row"><button class="btn primary" data-act="parent-unlock">확인</button>' +
+    (gateMode === 'pin' ? '<button class="btn small" data-act="parent-forgot">PIN을 잊었어요</button>' : gateMode === 'forgot' ? '<button class="btn small" data-act="parent-gate-back">PIN 넣기로 돌아가기</button>' : '<button class="btn small" data-act="parent-gate-new">다른 문제</button>') + '</div>' +
+    '<p class="muted" style="font-size:.85rem;margin:12px 0 6px">아이라면 여기로 돌아가요</p><div class="row">' + kids + '</div></section>';
+}
+function parentLockPanel() {
+  return '<section class="panel"><h2>🔒 부모 보기 잠금 <span class="sub">' + (prefs.parentPin ? 'PIN 사용 중' : '계산 문제 사용 중') + '</span></h2>' +
+    '<p class="muted" style="font-size:.85rem;margin-top:0">부모 보기에 들어올 때마다 확인해요. PIN을 정하면 계산 문제 대신 PIN을 물어요. PIN은 이 기기에만 저장되고 동기화되지 않아요.</p>' +
+    '<div class="row"><div class="field" style="flex:1"><label for="pinNew">새 PIN (숫자 4~6자리)</label><input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>' +
+    '<div class="field" style="flex:1"><label for="pinNew2">한 번 더</label><input id="pinNew2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div></div>' +
+    '<div class="row"><button class="btn primary" data-act="pin-set">PIN 저장</button>' + (prefs.parentPin ? '<button class="btn" data-act="pin-clear">PIN 끄기 (계산 문제로)</button>' : '') + '<button class="btn" data-act="parent-lock">🔒 지금 잠그기</button></div></section>';
+}
 /* ---------- 부모 보기 (읽기 전용 + 응원 메시지/보너스 코인) ---------- */
 function viewParent() {
   var n = now();
@@ -3634,7 +3773,7 @@ function viewParent() {
     var s = HW.parentSummary(data, pid, n), m = s.medals;
     function kv(k, v) { return '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>'; }
     return '<section class="panel pcol"><div class="row"><div style="width:56px">' + avatar(pid) + '</div><div><h2 style="margin:0">' + s.name + ' <span class="sub">(' + s.role + ') Lv.' + s.level + '</span></h2>' +
-      '<div class="muted" style="font-size:.85rem">마지막 공부 ' + (s.lastDay || '아직 없음') + ' · 연속 ' + s.streak + '일 (최고 ' + s.bestStreak + ')</div></div></div>' +
+      '<div class="muted" style="font-size:.85rem">마지막 공부 ' + (s.lastDay || '아직 없음') + ' · 연속 ' + s.streak + '일' + (s.streak && !s.studiedToday ? ' (오늘 공부하면 이어져요)' : '') + ' (최고 ' + s.bestStreak + ')</div></div></div>' +
       '<h3>📈 진도 · 급수</h3>' + kv('지금 급수', s.grade.name + ' (' + s.grade.learned + '/' + s.grade.total + ')') + kv('배운 한자', s.learned + '/' + HW.HANJA.length + '자') +
       s.grades.map(function (g) { return '<div style="font-size:.8rem;margin-top:4px">' + g.name + (g.unlocked ? '' : ' 🔒') + ' ' + g.learned + '/' + g.total + '<div class="bar"><i style="width:' + g.pct + '%"></i></div></div>'; }).join('') +
       '<h3>🎯 오늘 미션</h3>' + (s.mission ? kv('진행', s.mission.steps + '/3' + (s.mission.claimed ? ' ✅ 완료' : '')) + kv('오늘 한자', '<span class="hanja">' + s.mission.chars.join(' ') + '</span>') : '<p class="muted" style="margin:0">오늘은 아직 시작하지 않았어요.</p>') +
@@ -3648,12 +3787,16 @@ function viewParent() {
       '<h3>🃏 카드 수집</h3>' + kv('기본 카드', s.collection.owned + '/' + s.collection.total + ' (' + s.collection.pct + '%)') + kv('시즌 카드', s.season.owned + '/' + s.season.total) + kv('우주 기사단', s.space.owned + '/' + s.space.total) + kv('코인', s.coins) +
       '</section>';
   }).join('');
+  var cheerTargets = ui.cheerTo === 'both' ? HW.PROFILE_IDS : [ui.cheerTo], tday = now();
+  var coinGiven = cheerTargets.filter(function (pid) { return HW.cheerCoinGivenToday(data.profiles[pid], tday); }), coinAllBlocked = coinGiven.length === cheerTargets.length;
+  if (coinAllBlocked) ui.cheerCoins = 0;
   var presets = ['오늘도 멋지게 공부했구나! 👏', '형제끼리 사이좋게 최고야! 🤝', '틀려도 괜찮아, 다시 하면 돼! 💪', '한자 박사가 되어 가는구나! 🎓'];
   var cheer = '<section class="panel"><h2>💌 응원 보내기 <span class="sub">' + esc(prefs.parentName) + ' 이름으로</span></h2>' +
     '<div class="chipsel" style="margin-bottom:8px">' + HW.PROFILE_IDS.concat(['both']).map(function (pid) { return '<button class="' + (ui.cheerTo === pid ? 'on' : '') + '" data-act="cheer-to" data-arg="' + pid + '">' + (pid === 'both' ? '둘 다' : HW.PROFILE_META[pid].name) + '</button>'; }).join('') + '</div>' +
     '<div class="field"><label for="cheerMsg">메시지 (80자)</label><input id="cheerMsg" maxlength="80" placeholder="예: 오늘 한자 미션 완료 축하해!"></div>' +
     '<div class="chipsel" style="margin-bottom:8px">' + presets.map(function (t) { return '<button data-act="cheer-preset" data-arg="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
-    '<div class="field"><label>보너스 코인 (선택)</label><div class="chipsel">' + [0, 5, 10, 20, 30, 50].map(function (c) { return '<button class="' + (ui.cheerCoins === c ? 'on' : '') + '" data-act="cheer-coins" data-arg="' + c + '">' + (c ? '+' + c : '없음') + '</button>'; }).join('') + '</div></div>' +
+    '<div class="field"><label>보너스 코인 (선택 · 아이당 하루 1번)</label><div class="chipsel">' + [0, 5, 10, 20, 30, 50].map(function (c) { return '<button class="' + (ui.cheerCoins === c ? 'on' : '') + '" data-act="cheer-coins" data-arg="' + c + '"' + (c && coinAllBlocked ? ' disabled' : '') + '>' + (c ? '+' + c : '없음') + '</button>'; }).join('') + '</div>' +
+    (coinGiven.length ? '<p class="muted" style="font-size:.8rem;margin:4px 0 0">오늘 응원 코인을 이미 받았어요: ' + coinGiven.map(function (pid) { return HW.PROFILE_META[pid].name; }).join(', ') + (coinAllBlocked ? ' — 내일 다시 줄 수 있어요. 메시지는 보낼 수 있어요.' : ' — 이번에는 나머지 아이에게만 코인이 가요.') + '</p>' : '') + '</div>' +
     '<button class="btn primary" data-act="cheer-send">응원 보내기</button>' +
     '<p class="muted" style="font-size:.8rem">부모 보기는 아이들 기록을 바꾸지 않아요. 응원 메시지와 보너스 코인만 아이 데이터에 더해지고, 동기화로 아이 패드에 전달돼요.</p>' +
     '<h3 style="margin:12px 0 6px">최근 보낸 응원</h3>' + (function () {
@@ -3663,7 +3806,7 @@ function viewParent() {
     })() + '</section>';
   return '<section class="panel"><h2>👪 부모 보기 <span class="sub">읽기 전용 · ' + esc(prefs.parentName) + '</span></h2><p class="muted" style="margin:0">하준이와 하건이의 공부 내용을 한 화면에서 봐요. 형제 비교는 아이 패드에도 보이지만, <b>자주 틀린 한자</b>는 여기에서만 보여요.</p>' +
     '<div class="row" style="margin-top:8px"><button class="btn small" data-act="parent-name" data-arg="엄마">엄마</button><button class="btn small" data-act="parent-name" data-arg="아빠">아빠</button><button class="btn small" data-act="sync-now">☁️ 지금 동기화</button><button class="btn small primary" data-act="nav" data-arg="settings">⚙️ 설정·동기화 (GitHub 토큰)</button></div></section>' +
-    '<div class="parent-grid">' + cols + '</div>' + cheer + '<footer class="credit">한자 월드 · 글코 제작</footer>';
+    '<div class="parent-grid">' + cols + '</div>' + cheer + parentLockPanel() + '<footer class="credit">한자 월드 · 글코 제작</footer>';
 }
 
 /* ---------- 카드북 ---------- */
@@ -3837,7 +3980,7 @@ function doSync(silent) {
     }).then(function (text) {
       if (text) {
         var before = JSON.stringify(data);
-        data = HW.mergeData(data, HW.normalizeData(text));   /* 프로필별 최근 수정 우선 */
+        data = HW.mergeData(data, HW.normalizeData(text));   /* 필드 단위 병합 (학습 기록 합집합·최댓값, 코인 장부) */
         changed = JSON.stringify(data) !== before;
       }
       lsSet(KEY, JSON.stringify(data));
@@ -3845,7 +3988,7 @@ function doSync(silent) {
     });
   } else {
     chain = gh('/gists', 'POST', c.token, { description: '한자 월드 형제 학습 데이터 (자동 생성)', 'public': false, files: (function () { var o = {}; o[GIST_FILE] = { content: JSON.stringify(data) }; return o; })() })
-      .then(function (g) { var cc = syncCfg(); cc.gistId = g.id; setSyncCfg(cc); if (!silent) toast('새 비공개 Gist를 만들었어요'); });
+      .then(function (g) { var cc = syncCfg(); cc.gistId = g.id; setSyncCfg(cc); if (!silent) toast('새 secret Gist를 만들었어요 (링크를 아는 사람은 볼 수 있어요)'); });
   }
   return chain.then(function () {
     var cc = syncCfg(); cc.lastSync = Date.now(); delete cc.lastError; setSyncCfg(cc);
@@ -3903,15 +4046,15 @@ function viewSettings() {
 function syncPanel() {
   var c = syncCfg();
   return '<section class="panel" id="sync"><h2>🔑 GitHub 토큰 · 동기화 설정</h2>' +
-    '<p class="muted" style="font-size:.88rem;margin-top:0">기본은 이 기기에만 저장돼요. 두 기기에서 같은 Gist를 쓰면 하준·하건의 기록이 하나로 합쳐져요. 프로필마다 <b>가장 최근에 바뀐 기록</b>이 남아요.</p>' +
+    '<p class="muted" style="font-size:.88rem;margin-top:0">기본은 이 기기에만 저장돼요. 두 기기에서 같은 Gist를 쓰면 하준·하건의 기록이 하나로 합쳐져요. 배운 한자·XP·카드·응원은 <b>두 기기 기록이 모두</b> 남고, 코인도 기기마다 번/쓴 만큼 빠짐없이 합쳐져요.</p>' +
     '<div class="field"><label for="ghToken">GitHub 토큰 (gist 권한)</label><input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_... 또는 github_pat_..." value="' + esc(c.token || '') + '"></div>' +
     '<div class="field"><label for="ghGist">Gist ID <span class="muted">(비워 두면 새로 만들어요)</span></label><input id="ghGist" type="text" autocomplete="off" spellcheck="false" placeholder="예: 3f2a9c..." value="' + esc(c.gistId || '') + '"></div>' +
     '<div class="row"><button class="btn primary" data-act="sync-save">저장하고 동기화</button><button class="btn" data-act="sync-now"' + (c.token ? '' : ' disabled') + '>지금 동기화</button><button class="btn" data-act="sync-off"' + (c.token || c.gistId ? '' : ' disabled') + '>연결 해제</button></div>' +
     '<p style="font-size:.85rem">' + (syncBusy ? '⏳ 동기화 중…' : c.lastError ? '⚠️ ' + esc(c.lastError) : c.lastSync ? '✅ 마지막 동기화: ' + new Date(c.lastSync).toLocaleString('ko-KR') : '아직 동기화하지 않았어요') + '</p>' +
-    '<div class="help"><b>설정 방법 (부모님과 함께)</b><ol><li>GitHub → Settings → Developer settings → Personal access tokens에서 <b>gist</b> 권한만 있는 토큰을 만들어요.</li><li>첫 기기: 토큰만 넣고 "저장하고 동기화" → Gist ID가 자동으로 채워져요.</li><li>둘째 기기: 같은 토큰과 그 Gist ID를 넣어요.</li></ol>토큰은 이 기기의 브라우저에만 저장되고, 사이트 코드나 Gist 안에는 들어가지 않아요.</div></section>';
+    '<div class="help"><b>설정 방법 (부모님과 함께)</b><ol><li>GitHub → Settings → Developer settings → Personal access tokens에서 <b>gist</b> 권한만 있는 토큰을 만들어요.</li><li>첫 기기: 토큰만 넣고 "저장하고 동기화" → Gist ID가 자동으로 채워져요.</li><li>둘째 기기: 같은 토큰과 그 Gist ID를 넣어요.</li></ol>토큰은 이 기기의 브라우저에만 저장되고, 사이트 코드나 Gist 안에는 들어가지 않아요.<br>새로 만드는 Gist는 <b>secret Gist</b>예요. 검색에는 나오지 않지만 <b>링크를 아는 사람은 볼 수 있어요</b>. Gist 주소를 다른 사람에게 알려 주지 마세요.</div></section>';
 }
 function backupPanel() {
-  return '<section class="panel"><h2>💾 백업</h2><div class="row"><button class="btn" data-act="backup-export">백업 파일 내려받기</button><label class="btn" style="cursor:pointer">백업 합치기<input type="file" id="importFile" accept="application/json,.json" hidden></label></div><p class="muted" style="font-size:.82rem">백업을 합칠 때도 프로필마다 최근 기록이 남아요.</p></section>';
+  return '<section class="panel"><h2>💾 백업</h2><div class="row"><button class="btn" data-act="backup-export">백업 파일 내려받기</button><label class="btn" style="cursor:pointer">백업 합치기<input type="file" id="importFile" accept="application/json,.json" hidden></label></div><p class="muted" style="font-size:.82rem">백업을 합칠 때도 두 기록이 필드별로 합쳐져요 (배운 한자·카드·응원은 모두 남아요).</p></section>';
 }
 /* 부모 보기에서 여는 설정: 동기화 + 백업만 */
 function viewParentSettings() {
@@ -3932,7 +4075,7 @@ function pickProfile() {
 function render() {
   try {
     if (!current) { renderHeader(); app.innerHTML = ''; pickProfile(); return; }
-    if (isParent()) { renderHeader(); pad = null; app.innerHTML = route === 'settings' ? viewParentSettings() : viewParent(); return; }
+    if (isParent()) { renderHeader(); pad = null; if (!parentUnlocked) { overlayRoot.innerHTML = ''; app.innerHTML = viewParentLock(); return; } app.innerHTML = route === 'settings' ? viewParentSettings() : viewParent(); return; }
     HW.rollDaily(P(), now());
     renderHeader();
     var v = ui.run ? viewRun() : ui.game ? viewGame() :
@@ -3966,11 +4109,32 @@ var ACTS = {
     if (a !== 'parent' && HW.PROFILE_IDS.indexOf(a) < 0) return;
     leaveActivity();
     current = a; lsSet(CUR, a); ui.writeChar = null; ui.study = null; ui.binderPage = 0; overlayRoot.innerHTML = '';
+    lockParent();
     if (a !== 'parent') ui.binderOwner = a;
-    toast(a === 'parent' ? '부모 보기로 바꿨어요 (읽기 전용)' : HW.PROFILE_META[a].name + '(으)로 바꿨어요'); window.scrollTo(0, 0); render();
+    toast(a === 'parent' ? '부모 확인 후 부모 보기가 열려요' : HW.PROFILE_META[a].name + '(으)로 바꿨어요'); window.scrollTo(0, 0); render();
   },
   'pick-profile': function (a) { current = a; lsSet(CUR, a); ui.binderOwner = a; overlayRoot.innerHTML = ''; render(); },
-  'pick-parent': function (a) { prefs.parentName = a === '아빠' ? '아빠' : '엄마'; lsSet(PREFS, JSON.stringify(prefs)); current = 'parent'; lsSet(CUR, 'parent'); overlayRoot.innerHTML = ''; render(); },
+  'pick-parent': function (a) { prefs.parentName = a === '아빠' ? '아빠' : '엄마'; lsSet(PREFS, JSON.stringify(prefs)); current = 'parent'; lsSet(CUR, 'parent'); lockParent(); overlayRoot.innerHTML = ''; render(); },
+  'parent-unlock': function () {
+    var el = $('#gateAns'), v = el ? String(el.value || '').trim() : '';
+    if (!v) { toast('답을 넣어 주세요'); return; }
+    var okk = gateMode === 'pin' ? HW.pinHash(v) === prefs.parentPin : !!gate && Number(v) === gate.answer && /^\d+$/.test(v);
+    if (!okk) { toast(gateMode === 'pin' ? 'PIN이 맞지 않아요' : '답이 맞지 않아요. 새 문제를 낼게요'); if (gateMode !== 'pin') newGate(gateMode); render(); return; }
+    if (gateMode === 'forgot') { prefs.parentPin = ''; savePrefs(); toast('PIN을 지웠어요. 아래 잠금 설정에서 새로 정할 수 있어요'); }
+    parentUnlocked = true; gate = null; window.scrollTo(0, 0); render();
+  },
+  'parent-gate-new': function () { newGate('math'); render(); },
+  'parent-forgot': function () { newGate('forgot'); render(); },
+  'parent-gate-back': function () { newGate('pin'); render(); },
+  'parent-lock': function () { lockParent(); route = 'home'; window.scrollTo(0, 0); render(); },
+  'pin-set': function () {
+    if (!isParent() || !parentUnlocked) return;
+    var a = ($('#pinNew') || {}).value || '', b = ($('#pinNew2') || {}).value || '';
+    if (!/^\d{4,6}$/.test(a)) { toast('PIN은 숫자 4~6자리로 정해 주세요'); return; }
+    if (a !== b) { toast('두 번 넣은 PIN이 달라요'); return; }
+    prefs.parentPin = HW.pinHash(a); savePrefs(); toast('🔒 PIN을 저장했어요'); render();
+  },
+  'pin-clear': function () { if (!isParent() || !parentUnlocked) return; prefs.parentPin = ''; savePrefs(); toast('PIN을 껐어요. 이제 계산 문제로 확인해요'); render(); },
   'parent-name': function (a) { prefs.parentName = a === '아빠' ? '아빠' : '엄마'; lsSet(PREFS, JSON.stringify(prefs)); render(); },
   'learn-tab': function (a) { leaveActivity(); ui.learnTab = a; render(); },
   'go-learn': function (a) { leaveActivity(); ui.learnTab = a; go('learn'); },
@@ -4101,10 +4265,11 @@ var ACTS = {
   'cheer-coins': function (a) { ui.cheerCoins = Number(a) || 0; render(); },
   'cheer-preset': function (a) { var el = $('#cheerMsg'); if (el) el.value = a; },
   'cheer-send': function () {
-    var el = $('#cheerMsg'), msg = el ? el.value : '', to = ui.cheerTo === 'both' ? HW.PROFILE_IDS : [ui.cheerTo], ok = 0;
-    to.forEach(function (pid) { if (HW.sendCheer(data, pid, msg, ui.cheerCoins, prefs.parentName, now()).ok) ok++; });
-    if (!ok) { toast('메시지나 보너스 코인을 넣어 주세요'); return; }
-    save(); toast('💌 응원을 보냈어요' + (ui.cheerCoins ? ' (+' + ui.cheerCoins + '코인)' : ''), true);
+    if (!isParent() || !parentUnlocked) return;
+    var el = $('#cheerMsg'), msg = el ? el.value : '', to = ui.cheerTo === 'both' ? HW.PROFILE_IDS : [ui.cheerTo], ok = 0, blocked = 0, paid = 0;
+    to.forEach(function (pid) { var r = HW.sendCheer(data, pid, msg, ui.cheerCoins, prefs.parentName, now()); if (r.coinBlocked) blocked++; if (r.ok) { ok++; if (ui.cheerCoins && !r.coinBlocked) paid++; } });
+    if (!ok) { toast(blocked ? '오늘은 이미 응원 코인을 줬어요. 메시지를 넣어 보내 주세요' : '메시지나 보너스 코인을 넣어 주세요'); return; }
+    save(); toast('💌 응원을 보냈어요' + (paid ? ' (+' + ui.cheerCoins + '코인' + (to.length > 1 ? ' × ' + paid + '명' : '') + ')' : '') + (blocked ? ' · 코인은 오늘 이미 받아서 빠졌어요' : ''), true);
     ui.cheerCoins = 0; render();
   },
   'costume': function (a) { if (HW.setCostume(data, current, a, now())) { save(); toast('새 옷으로 갈아입었어요!'); } render(); },
@@ -4219,6 +4384,7 @@ document.addEventListener('change', function (e) {
   };
   rd.readAsText(e.target.files[0]);
 });
+document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'gateAns') { e.preventDefault(); ACTS['parent-unlock'](); } });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && (ui.study || overlayRoot.querySelector('.modal [data-act="modal-close"]'))) ACTS['modal-close'](); });
 /* 도감 페이지 스와이프 */
 (function () {
@@ -4234,7 +4400,9 @@ window.addEventListener('error', function (e) { if (e.error) showRecovery(e.erro
 window.addEventListener('unhandledrejection', function (e) { try { console.error(e.reason); } catch (x) {} });
 window.addEventListener('hashchange', function () { var r = location.hash.slice(1); if (r && r !== route) go(r); });
 window.addEventListener('storage', function (e) { if (e.key === KEY) { data = HW.normalizeData(e.newValue); render(); } });
-document.addEventListener('visibilitychange', function () { if (!document.hidden) { var c = syncCfg(); if (c.token && c.gistId) doSync(true); } });
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { if (isParent() && parentUnlocked) { lockParent(); render(); } return; }
+  if (!document.hidden) { var c = syncCfg(); if (c.token && c.gistId) doSync(true); } });
 
 /* ---------- 시작 ---------- */
 try {

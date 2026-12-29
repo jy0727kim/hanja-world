@@ -36,7 +36,11 @@ const ART_SRC_OK = /^data:image\/webp;base64,[A-Za-z0-9+\/]+={0,2}$/;
 /* 얼굴 아바타 2장(AVATAR_ART)도 같은 이유로 자리표시 대상 */
 const AVATAR_KEYS = ['hajun', 'hagun'];
 const AVATAR_SRCS = AVATAR_KEYS.map(k => HW.AVATAR_ART[k].src);
-function stripArt(s) { return ART_SRCS.concat(AVATAR_SRCS).reduce((t, src) => t.split(src).join('data:image/webp;base64,ART'), s); }
+function stripArt(s) {
+  /* 애플 터치 아이콘(png 1개) base64 도 글자 검사에서 우연히 걸릴 수 있어 함께 자리표시로 바꾼다 */
+  const noApple = s.replace(/data:image\/png;base64,[A-Za-z0-9+\/=]+/g, 'data:image/png;base64,ICON');
+  return ART_SRCS.concat(AVATAR_SRCS).reduce((t, src) => t.split(src).join('data:image/webp;base64,ART'), noApple);
+}
 function seq(values) { let i = 0; return () => values[i++ % values.length]; }
 const J = (x) => JSON.stringify(x);
 
@@ -54,12 +58,12 @@ ok(!/ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(HTML), '코드에 G
   ok(!/<img\b/i.test(HTML) && refs.length === 0, '그림 파일 참조 없음 (assets/·외부 그림 URL 없음) ' + refs.join(','));
   ok(!/https?:\/\/[^"'\s)]*\.(jpe?g|png|webp|gif|svg)/i.test(HTML) && !/url\(\s*['"]?https?:/i.test(HTML), '외부 그림 URL 금지');
   const uris = HTML.match(/data:image\/[\w+.-]+;base64,[A-Za-z0-9+\/=]*/g) || [];
-  eq(uris.length, 22, '내장 base64 그림은 딱 22개 (카드 20 + 얼굴 아바타 2) — 아니면 python3 -I tools/optimize_art.py && node tools/embed_art.js');
-  ok(uris.every(u => /^data:image\/webp;base64,[A-Za-z0-9+\/]+={0,2}$/.test(u)), '내장 그림은 data:image/webp;base64 만');
+  eq(uris.length, 23, '내장 base64 그림은 딱 23개 (카드 20 + 얼굴 아바타 2 + 애플 터치 아이콘 1) — 아니면 python3 -I tools/optimize_art.py && node tools/embed_art.js');
+  ok(uris.filter(u => u.startsWith('data:image/webp;base64,')).length === 22 && uris.filter(u => u.startsWith('data:image/png;base64,')).length === 1, '내장 그림은 webp 22개 + 애플 아이콘 png 1개만');
   const inArt = ART_KEYS.map(k => (HTML.match(new RegExp("\\n  " + k + ": \\{ src: '(data:image\\/webp;base64,[A-Za-z0-9+\\/=]+)'")) || [])[1]);
   const inAv = AVATAR_KEYS.map(k => (HTML.match(new RegExp("\\n  '" + k + "': \\{ src: '(data:image\\/webp;base64,[A-Za-z0-9+\\/=]+)'")) || [])[1]);
   const all = inArt.concat(inAv);
-  ok(all.every(Boolean) && new Set(all).size === 22 && uris.every(u => all.includes(u)), '내장 그림 22개는 모두 DESIGN_ART 20자리 + AVATAR_ART 2자리에만 (서로 다른 그림)');
+  ok(all.every(Boolean) && new Set(all).size === 22 && uris.every(u => all.includes(u) || u.startsWith('data:image/png;base64,')), '내장 webp 22개는 모두 DESIGN_ART 20자리 + AVATAR_ART 2자리에만 (서로 다른 그림)');
   eq(Object.keys(HW.AVATAR_ART).sort().join(), 'hagun,hajun', 'AVATAR_ART 키 = 하준·하건');
   eq(Object.keys(HW.DESIGN_ART).sort().join(), ART_KEYS.slice().sort().join(), 'DESIGN_ART 키 = 우주 기사단 16장 + 테마 대표 4장');
 }
@@ -71,6 +75,22 @@ ok(!/<script[^>]+src=/i.test(HTML), '외부 스크립트 의존 없음 (단일 �
   const csp = (HTML.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
   ok(/style-src 'unsafe-inline' https:\/\/cdn\.jsdelivr\.net https:\/\/fonts\.googleapis\.com;/.test(csp) && /font-src https:\/\/cdn\.jsdelivr\.net https:\/\/fonts\.gstatic\.com;/.test(csp), 'CSP가 웹폰트 CDN만 허용');
   ok(/script-src 'unsafe-inline';/.test(csp) && !/script-src[^;]*https:/.test(csp), 'CSP 스크립트는 외부 허용 안 함');
+  /* PWA 앱 설치: manifest·아이콘·서비스워커·CSP 최소 확장 */
+  ok(/manifest-src 'self';/.test(csp) && /worker-src 'self';/.test(csp), 'CSP가 manifest·서비스워커(같은 사이트)만 허용');
+  ok(HTML.includes('<link rel="manifest" href="manifest.webmanifest">'), 'manifest 링크');
+  ok(/apple-mobile-web-app-title" content="한자 월드"/.test(HTML) && /rel="apple-touch-icon" sizes="180x180" href="data:image\/png;base64,/.test(HTML), '애플 홈 화면 이름·아이콘(180 png 내장)');
+  ok(HTML.includes("navigator.serviceWorker.register('sw.js')"), '서비스워커 등록');
+  const man = JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.webmanifest'), 'utf8'));
+  ok(man.name === '한자 월드' && man.short_name === '한자 월드' && man.lang === 'ko' && man.display === 'standalone', 'manifest 이름·언어·standalone');
+  ok(man.id === '/hanja-world/' && man.start_url === './' && man.scope === './', 'manifest id·start_url·scope (/hanja-world/ 경로)');
+  ok(man.theme_color === '#fff6e5' && man.background_color === '#fff6e5', 'manifest 테마·배경색');
+  ok(Array.isArray(man.icons) && man.icons.length === 1 && man.icons[0].src === 'icon.svg' && man.icons[0].sizes === 'any' && /maskable/.test(man.icons[0].purpose), 'manifest 아이콘 icon.svg (any·maskable)');
+  const icon = fs.readFileSync(path.join(__dirname, 'icon.svg'), 'utf8');
+  ok(/viewBox="0 0 512 512"/.test(icon) && icon.includes('漢') && icon.includes('#f97316'), '아이콘 512 SVG 주황 그라데이션 + 漢');
+  const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+  ok(sw.includes("var PREFIX = 'hanja-world-';") && sw.includes("'./index.html'") && sw.includes("'./manifest.webmanifest'") && sw.includes("'./icon.svg'"), '서비스워커 앱 셸 캐시 목록');
+  ok(sw.includes('url.origin !== self.location.origin') && !/api\.github\.com|gist\.githubusercontent/.test(sw.replace(/\/\/.*$/gm, '')), '서비스워커는 외부(Gist 동기화) 요청을 건드리지 않음');
+  ok(sw.includes("cache: 'no-cache'") && sw.includes('caches.match') || sw.includes('c.match(req'), '서비스워커 네트워크 우선 + 캐시 폴백');
   const ui = (HTML.match(/--ui-font:([^;]+);/) || [])[1] || '';
   ok(/^"Pretendard Variable","Pretendard"/.test(ui) && /"Noto Sans KR"/.test(ui) && /"Apple SD Gothic Neo"/.test(ui) && /"Malgun Gothic"/.test(ui) && /sans-serif$/.test(ui), '본문 글꼴: Pretendard → 시스템 한글 글꼴 대체');
   ok(/--hanja-font:"Noto Serif KR"[^;]*serif;/.test(HTML), '한자 글꼴: Noto Serif KR 우선');

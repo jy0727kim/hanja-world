@@ -1,0 +1,22 @@
+{
+  "id": "/hanja-world/",
+  "name": "한자 월드",
+  "short_name": "한자 월드",
+  "description": "하준이와 하건이의 한자 모험 - 한국어문회 8급 한자 학습과 카드 수집",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff6e5",
+  "theme_color": "#fff6e5",
+  "categories": ["education"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

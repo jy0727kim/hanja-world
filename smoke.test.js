@@ -481,7 +481,7 @@ section('8. 프로필 분리 / 공유 / 병합');
   HW.learnChar(B, 'hajun', '二', D('2026-12-09'));
   HW.learnChar(B, 'hagun', '三', D('2026-12-11'));
   const M = HW.mergeData(A, B);
-  ok(M.profiles.hajun.learned['一'] && !M.profiles.hajun.learned['二'], '병합: 하준은 최근 수정(A) 우선');
+  ok(M.profiles.hajun.learned['一'] && M.profiles.hajun.learned['二'], '병합: 하준 배운 한자는 두 기기 합집합 (덮어쓰지 않음)');
   ok(M.profiles.hagun.learned['三'], '병합: 하건은 B의 기록 반영');
   eq(JSON.stringify(HW.mergeData(B, A)), JSON.stringify(M), '병합 순서 무관 (결정적)');
   eq(M.updatedAt, Math.max(A.updatedAt, B.updatedAt), '병합 updatedAt = 최대값');
@@ -1330,6 +1330,217 @@ section('32. 카드 전투 게임 없음 (만들지 않기로 함)');
 }
 
 /* ------------------------------------------------------------------ */
+section('33. 동기화 필드 단위 병합 — 기존 데이터 보존');
+{
+  const J = JSON.stringify, ORDER = HW.HANJA.map(x => x.h);
+  /* 같은 출발 데이터(공통 조상)에서 두 기기가 따로 공부 */
+  HW.setDeviceId('padA');
+  const base = HW.createDefaultData();
+  ORDER.slice(0, 6).forEach(c => HW.learnChar(base, 'hajun', c, D('2026-12-01')));
+  base.profiles.hajun.coins = 100; base.profiles.hajun.xp = 300;
+  const A = HW.normalizeData(J(base)), B = HW.normalizeData(J(base));
+  /* 기기 A: 한자 2개 더 + 응원 메시지 + 코인 벌기 */
+  HW.setDeviceId('padA');
+  HW.learnChar(A, 'hajun', ORDER[6], D('2026-12-02')); HW.learnChar(A, 'hajun', ORDER[7], D('2026-12-02'));
+  A.profiles.hajun.xp = 420;
+  HW.sendCheer(A, 'hajun', 'A 기기 응원', 20, '엄마', D('2026-12-02'));
+  /* 기기 B (나중에 수정): 다른 한자 + 카드팩으로 코인 쓰기 + 다른 응원 */
+  HW.setDeviceId('padB');
+  HW.learnChar(B, 'hajun', ORDER[8], D('2026-12-03'));
+  B.profiles.hajun.xp = 380;
+  const coinsB0 = B.profiles.hajun.coins;
+  HW.openPacks(B, 'hajun', 1, HW.mulberry32(3), D('2026-12-03'));
+  const spentB = coinsB0 - B.profiles.hajun.coins;
+  HW.sendCheer(B, 'hajun', 'B 기기 응원', 0, '아빠', D('2026-12-03'));
+  B.profiles.hajun.cards = Object.assign({}, B.profiles.hajun.cards);
+  ok(B.profiles.hajun.updatedAt > A.profiles.hajun.updatedAt, '(준비) B 가 더 최근 수정');
+  const M = HW.mergeData(A, B), m = M.profiles.hajun;
+  ok(ORDER.slice(0, 9).every(c => m.learned[c]), '배운 한자 = 두 기기 합집합 (9자, 최근 쪽에 덮이지 않음)');
+  eq(Object.keys(m.learned).length, 9, '배운 한자 수');
+  eq(m.xp, 420, 'XP = 최댓값');
+  ok(m.inbox.some(x => x.msg === 'A 기기 응원') && m.inbox.some(x => x.msg === 'B 기기 응원'), '응원 메시지 = 합집합');
+  eq(m.inbox.length, 2, '응원 메시지 중복 없음');
+  ok(A.profiles.hajun.coins >= 120 && spentB > 0, '(준비) A 는 코인을 벌고 B 는 썼음');
+  eq(m.coins, A.profiles.hajun.coins - spentB, '코인: A 에서 번 코인(응원 20 포함) + B 에서 쓴 금액 모두 반영 (소실 없음)');
+  ok(Object.keys(B.profiles.hajun.cards).every(k => m.cards[k]), '카드: B 에서 뽑은 카드 보존');
+  eq(m.cheerDays.join(), '2026-12-02', '응원 코인 받은 날 합집합');
+  eq(J(HW.mergeData(B, A)), J(M), '병합 순서 무관');
+  eq(J(HW.mergeData(M, A)), J(M), '같은 기록과 다시 병합해도 그대로 (멱등: 코인 두 번 더하지 않음)');
+  eq(J(HW.mergeData(M, B)), J(M), '멱등 (B)');
+  eq(J(HW.mergeData(M, HW.createDefaultData())), J(M), '빈 기기와 병합 → 그대로');
+  eq(J(HW.mergeData(HW.createDefaultData(), M)), J(M), '빈 기기 쪽이 로컬이어도 그대로');
+  eq(J(HW.normalizeData(J(M))), J(M), '병합 결과 JSON 왕복 보존');
+  /* 이어서: 병합본을 각 기기가 받은 뒤 또 따로 쓰고 벌어도 정확히 합산 */
+  const A2 = HW.normalizeData(J(M)), B2 = HW.normalizeData(J(M));
+  HW.setDeviceId('padA'); HW.sendCheer(A2, 'hajun', '또 응원', 30, '엄마', D('2026-12-04'));
+  HW.setDeviceId('padB'); HW.openPacks(B2, 'hajun', 1, HW.mulberry32(9), D('2026-12-04'));
+  const c0 = M.profiles.hajun.coins, M2 = HW.mergeData(A2, B2).profiles.hajun;
+  ok(A2.profiles.hajun.coins === c0 + 30 && B2.profiles.hajun.coins < c0, '(준비) 두 번째: A +30, B 는 팩 구매');
+  eq(M2.coins, c0 + (A2.profiles.hajun.coins - c0) + (B2.profiles.hajun.coins - c0), '두 번째 동기화도 코인 정확 (양쪽 증감 모두 반영)');
+  /* 구버전 데이터(장부 없음)와 병합해도 코인 보존 */
+  const legacy = HW.normalizeData({ profiles: { hajun: { coins: 70, xp: 50, learned: { [ORDER[0]]: '2026-11-01', [ORDER[20]]: '2026-11-02' }, updatedAt: 5 } } });
+  const ML = HW.mergeData(legacy, M).profiles.hajun;
+  ok(ML.learned[ORDER[20]] && ML.learned[ORDER[0]] === '2026-11-01', '구버전 기록: 배운 한자 합집합 + 처음 배운 날은 이른 날짜');
+  ok(ML.coins >= M.profiles.hajun.coins && ML.coins >= 70, '구버전 기록과 병합해도 코인이 줄지 않음');
+  /* 학습 세부: 쓰기 별·SRS·주간 기록·최고 기록·메달·카드 수 */
+  const P = HW.createDefaultData(), Q = HW.createDefaultData(), W = '2026-11-30';
+  P.profiles.hagun.writing[ORDER[0]] = 3; Q.profiles.hagun.writing[ORDER[0]] = 1; Q.profiles.hagun.writing[ORDER[1]] = 2;
+  P.profiles.hagun.weeks[W] = { xp: 100, missions: 2, qc: 5, qt: 6 }; Q.profiles.hagun.weeks[W] = { xp: 80, missions: 3, qc: 4, qt: 9 };
+  P.profiles.hagun.best.fishing = 30; Q.profiles.hagun.best.fishing = 25; Q.profiles.hagun.best.memory = 12;
+  P.profiles.hagun.medals.pieces = 2; Q.profiles.hagun.medals.trophies = 1; Q.profiles.hagun.medals.pieces = 0;
+  P.profiles.hagun.speed['g8-u1'] = { best: 41000, runs: 3, perfect: 1 }; Q.profiles.hagun.speed['g8-u1'] = { best: 39000, runs: 1, perfect: 1 };
+  P.profiles.hagun.lastDay = '2026-12-05'; P.profiles.hagun.streak = 4; P.profiles.hagun.bestStreak = 9;
+  Q.profiles.hagun.lastDay = '2026-12-06'; Q.profiles.hagun.streak = 5; Q.profiles.hagun.bestStreak = 5;
+  P.profiles.hagun.updatedAt = 50; Q.profiles.hagun.updatedAt = 40;
+  const g = HW.mergeData(P, Q).profiles.hagun;
+  ok(g.writing[ORDER[0]] === 3 && g.writing[ORDER[1]] === 2, '쓰기 별 = 글자별 최댓값');
+  eq(J(g.weeks[W]), J({ xp: 100, missions: 3, qc: 5, qt: 9 }), '주간 기록 = 항목별 최댓값');
+  ok(g.best.fishing === 30 && g.best.memory === 12, '미니게임 최고 기록 = 최댓값');
+  eq(J(g.speed['g8-u1']), J({ best: 39000, runs: 3, perfect: 1 }), '스피드런: 최고(가장 빠른) 기록·횟수 보존');
+  ok(g.lastDay === '2026-12-06' && g.streak === 5 && g.bestStreak === 9, '연속일수: 마지막 공부일이 늦은 쪽 + 최고 연속은 최댓값');
+  ok(g.medals.trophies === 1 && g.medals.pieces === 0, '메달 조각 → 트로피 변환은 두 번 세지 않음');
+  HW.setDeviceId('local');
+}
+
+section('34. 부모 응원 코인 하루 1회 · 부모 보기 연속일수 · 부모 잠금');
+{
+  const d = HW.createDefaultData(), t = D('2026-12-15');
+  let r = HW.sendCheer(d, 'hajun', '첫 응원', 20, '엄마', t);
+  ok(r.ok && !r.coinBlocked && d.profiles.hajun.coins === 20, '첫 응원 코인 지급');
+  ok(HW.cheerCoinGivenToday(d.profiles.hajun, t) && !HW.cheerCoinGivenToday(d.profiles.hagun, t), '오늘 받았는지 아이별로 구분');
+  r = HW.sendCheer(d, 'hajun', '두 번째', 50, '아빠', new Date(t.getTime() + 3600000));
+  ok(r.ok && r.coinBlocked && r.message.coins === 0 && d.profiles.hajun.coins === 20, '같은 날 두 번째: 메시지만, 코인 없음 (엄마/아빠 합쳐 하루 1번)');
+  r = HW.sendCheer(d, 'hajun', '', 10, '엄마', t);
+  ok(!r.ok && r.error === 'coin-daily' && d.profiles.hajun.coins === 20, '같은 날 코인만 보내기 → 거부');
+  ok(HW.sendCheer(d, 'hagun', '하건 응원', 20, '엄마', t).ok && d.profiles.hagun.coins === 20, '다른 아이는 따로 1번');
+  ok(!HW.sendCheer(d, 'hajun', '다음날', 20, '엄마', D('2026-12-16')).coinBlocked && d.profiles.hajun.coins === 40, '다음 날은 다시 지급');
+  /* 다른 부모 기기에서 이미 준 것도 동기화 후 막힘 */
+  const o = HW.createDefaultData(); HW.sendCheer(o, 'hagun', '아빠 패드', 10, '아빠', D('2026-12-20'));
+  const mm = HW.mergeData(HW.createDefaultData(), o);
+  ok(HW.sendCheer(mm, 'hagun', '엄마 패드', 10, '엄마', D('2026-12-20')).coinBlocked, '동기화된 다른 기기의 응원 코인도 하루 1번에 포함');
+
+  /* 부모 보기 연속일수 = streakInfo (끊긴 연속은 0) */
+  const s = HW.createDefaultData(), p = s.profiles.hajun;
+  p.streak = 6; p.bestStreak = 6; p.lastDay = '2026-12-10'; p.freezes = 0;
+  let sum = HW.parentSummary(s, 'hajun', D('2026-12-15'));
+  ok(sum.streak === 0 && sum.streak === HW.streakInfo(p, D('2026-12-15')).streak && sum.bestStreak === 6, '며칠 쉬면 부모 보기 연속도 0 (저장값 6이 아니라)');
+  sum = HW.parentSummary(s, 'hajun', D('2026-12-11'));
+  ok(sum.streak === 6 && !sum.studiedToday && sum.streakAlive, '어제까지 공부 → 연속 유지');
+  p.freezes = 2; sum = HW.parentSummary(s, 'hajun', D('2026-12-13'));
+  eq(sum.streak, HW.streakInfo(p, D('2026-12-13')).streak, '보호권으로 이어지는 연속도 화면과 같은 값');
+
+  /* 잠금 문제 */
+  const rng = HW.mulberry32(5);
+  for (let i = 0; i < 30; i++) { const g = HW.parentGateProblem(rng); const m = g.text.match(/^(\d+) × (\d+) \+ (\d+)$/); ok(m && Number(m[1]) * Number(m[2]) + Number(m[3]) === g.answer && g.answer >= 89, '잠금 문제 답 정확 #' + i); }
+  const hg = HW.parentGateProblem(rng, true); ok(/^\d+ × \d+$/.test(hg.text) && hg.answer > 1000, 'PIN 잊음용 어려운 문제');
+  ok(HW.pinHash('1234') === HW.pinHash('1234') && HW.pinHash('1234') !== HW.pinHash('1235') && !HW.pinHash('1234').includes('1234'), 'PIN 해시');
+}
+
+section('35. 퀴즈: 아직 안 배운 한자는 낱말·예문에 나오지 않음');
+{
+  const ORDER = HW.HANJA.map(x => x.h), RE = /[\u3400-\u9fff\uf900-\ufaff]/g;
+  [4, 8, 15, 30, 60, ORDER.length].forEach(n => {
+    const pool = ORDER.slice(0, n); let leak = 0, total = 0; const types = {};
+    for (let i = 0; i < 120; i++) HW.generateQuiz(pool, 10, HW.mulberry32(100 + i)).forEach(q => {
+      total++; types[q.type] = 1;
+      const txt = [q.prompt, (q.options || []).map(o => o.label).join(''), (q.tiles || []).join(''), q.word || '', (q.pairs || []).map(x => x.char).join('')].join('');
+      (txt.match(RE) || []).forEach(c => { if (!pool.includes(c)) leak++; });
+    });
+    eq(leak, 0, '배운 ' + n + '자: 안 배운 한자 노출 0');
+    ok(total === 1200, '배운 ' + n + '자: 문제 수 유지');
+    if (n >= 30) ok(['s2w', 'blank', 'find', 'w2r', 'build'].every(t => types[t]), '배운 ' + n + '자: 예문·낱말 유형도 계속 나옴');
+  });
+}
+
+section('36. 자동 동기화 — 30초 주기 pull · focus · 숨김/동기화 중 건너뜀 · 홈 상태줄');
+/* 가짜 DOM + 가짜 GitHub(fetch)로 UI를 따로 부팅해서, 화면을 켜 둔 채 형제 기록이 들어오는지 확인 */
+const autoSyncTest = (function () {
+  const els = {}, listeners = {}, winL = {}, intervals = [];
+  const mkEl = (id) => ({ id, innerHTML: '', textContent: '', hidden: id === 'recovery', className: '', value: '', dataset: {}, style: {}, disabled: false,
+    classList: { toggle() {}, add() {}, remove() {} }, appendChild() {}, remove() {}, addEventListener() {},
+    querySelector() { return null; }, querySelectorAll() { return []; }, getContext() { return null; }, clientWidth: 320 });
+  const GID = 'abcdef0123456789fedcba', KEY = 'hanjaWorld.v1';
+  const store = { 'hanjaWorld.current': 'hajun', 'hanjaWorld.sync': J({ token: 'tok', gistId: GID }) };
+  const base = HW.createDefaultData();
+  let remote = J(base), gets = 0, patches = 0, hold = null;
+  const resp = (obj) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(obj) });
+  function fetch(url, opt) {
+    const m = (opt && opt.method) || 'GET';
+    if (m === 'GET') { gets++; const r = resp({ id: GID, files: { 'hanja-world.json': { content: remote } } }); return hold ? hold.then(() => r) : r; }
+    if (m === 'PATCH') { patches++; remote = JSON.parse(opt.body).files['hanja-world.json'].content; return resp({ id: GID }); }
+    return Promise.reject(new Error('unexpected ' + m));
+  }
+  const document = {
+    querySelector(sel) { if (sel[0] === '#') { const id = sel.slice(1); return els[id] || (els[id] = mkEl(id)); } return null; },
+    querySelectorAll() { return []; },
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    createElement() { return mkEl('tmp'); },
+    documentElement: {}, hidden: false, body: { appendChild() {} }
+  };
+  const ctx = {
+    document, console: { log() {}, error() {} }, setTimeout, clearTimeout, Date, Math, JSON, Promise, fetch,
+    setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval() {},
+    localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
+    location: { hash: '', reload() {} }, history: { replaceState() {} },
+    getComputedStyle: () => ({ getPropertyValue: () => 'serif' }), scrollTo() {}, confirm: () => true,
+    addEventListener(type, fn) { (winL[type] = winL[type] || []).push(fn); }, devicePixelRatio: 1
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  let bootErr = null;
+  try { vm.runInContext(script('subject-hanja'), ctx); vm.runInContext(script('hw-core'), ctx); vm.runInContext(script('hw-ui'), ctx); } catch (e) { bootErr = e; }
+  ok(!bootErr, '자동 동기화 UI 부팅 ' + (bootErr && bootErr.message));
+  const app = () => els.app.innerHTML, sync = () => JSON.parse(store['hanjaWorld.sync']);
+  const tick = intervals.find(t => t.ms === 30000);
+  ok(!!tick, '화면이 켜져 있는 동안 30초마다 자동 동기화 타이머 등록');
+  ok((winL.focus || []).length >= 1, 'window focus 이벤트에 동기화 연결');
+  const hagunLv = () => { const h = app().slice(app().indexOf('vs-col hagun')); return (h.match(/class="lv">Lv\.(\d+)/) || [])[1]; };
+  const flush = () => await_(20);
+  return flush().then(() => {
+    eq(gets, 1, '시작할 때 1번 동기화');
+    ok(app().includes('id="homeSync"') && app().includes('…' + GID.slice(-6)), '동기화 켜짐: 홈 상태줄 + Gist 끝 6자리');
+    ok(els.homeSync && els.homeSync.innerHTML.includes('마지막 동기화') && els.homeSync.innerHTML.includes('…' + GID.slice(-6)), '변경 없는 동기화 후에도 홈 상태줄 마지막 동기화 시각이 제자리에서 갱신');
+    ok(!app().includes('형제 기록 동기화가 꺼져 있어요'), '동기화 켜짐: 꺼짐 안내(CTA)는 숨김');
+    ok(!/class="sync-status[^"]*"[^>]*style="[^"]*animation/.test(app()), '홈 상태줄에 움직이는 애니메이션 없음');
+    /* 다른 패드에서 하건이 공부함 → Gist에만 반영 (이 패드는 화면을 켜 둔 채) */
+    const other = HW.normalizeData(remote); other.profiles.hagun.xp = 999; remote = J(other);
+    const before = hagunLv();
+    tick.fn();
+    return flush().then(() => {
+      eq(gets, 2, '30초 주기 동기화 → Gist pull');
+      eq(JSON.parse(store[KEY]).profiles.hagun.xp, 999, '형제(하건) XP가 이 패드에 병합 저장');
+      ok(hagunLv() === String(HW.levelInfo(999).level) && hagunLv() !== before, '홈 형제 대결 보드: 하건 레벨이 화면에 바로 갱신 (Lv.' + before + ' → Lv.' + hagunLv() + ')');
+      ok(patches >= 2, '병합 결과를 Gist에 다시 저장 (PATCH)');
+      /* 화면이 숨겨져 있으면 건너뜀 */
+      document.hidden = true; tick.fn(); (winL.focus || []).forEach(f => f());
+      return flush();
+    }).then(() => {
+      eq(gets, 2, '화면이 숨겨져 있으면 주기·focus 동기화 건너뜀');
+      document.hidden = false;
+      /* 동기화 중이면 건너뜀 */
+      let release; hold = new Promise(r => { release = r; });
+      tick.fn(); tick.fn(); (winL.focus || []).forEach(f => f());
+      eq(gets, 3, '동기화 중(syncBusy)에는 겹쳐 실행하지 않음');
+      hold = null; release();
+      return flush();
+    }).then(() => {
+      (winL.focus || []).forEach(f => f());
+      return flush();
+    }).then(() => {
+      eq(gets, 4, 'window focus → 동기화');
+      /* 토큰이 없으면 자동 동기화 안 함 */
+      store['hanjaWorld.sync'] = J({ gistId: GID }); tick.fn();
+      return flush();
+    }).then(() => {
+      eq(gets, 4, '토큰이 없으면 주기 동기화 안 함');
+      store['hanjaWorld.sync'] = J({ token: 'tok' }); tick.fn();
+      return flush();
+    }).then(() => {
+      eq(gets, 4, 'Gist ID가 없으면 주기 동기화 안 함 (새 Gist 자동 생성 금지)');
+    });
+  }).catch(e => ok(false, '자동 동기화 흐름 오류: ' + e.message));
+})();
+
 section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
 {
   const els = {}, listeners = {};
@@ -1562,7 +1773,17 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
 
     /* ---- 부모 보기 ---- */
     click('profile', 'parent');
+    /* 부모 잠금: 계산 문제 → 틀리면 잠긴 채, 맞히면 열림 */
+    const gateAns = () => { const m = app().match(/<b>(\d+) × (\d+)(?: \+ (\d+))? = \?<\/b>/); return m ? Number(m[1]) * Number(m[2]) + Number(m[3] || 0) : null; };
+    ok(app().includes('부모 보기 잠금') && !app().includes('자주 틀린 한자') && gateAns() > 0, '부모 보기 잠금: 계산 문제부터');
+    ok(!app().includes('data-act="cheer-send"'), '잠금 중에는 응원 보내기 버튼 없음');
+    els.gateAns = mkEl('gateAns'); els.gateAns.value = String(gateAns() + 1); click('parent-unlock');
+    ok(app().includes('부모 보기 잠금') && !app().includes('자주 틀린 한자'), '틀린 답 → 계속 잠김');
+    const c0 = saved().profiles.hajun.coins; click('cheer-coins', '10'); click('cheer-send');
+    eq(saved().profiles.hajun.coins, c0, '잠금 중 응원 보내기 동작 무시');
+    els.gateAns.value = String(gateAns()); click('parent-unlock');
     ok(app().includes('부모 보기') && app().includes('하준') && app().includes('하건') && app().includes('읽기 전용'), '부모 보기: 두 아이 한 화면');
+    ok(app().includes('부모 보기 잠금 <span class="sub">계산 문제 사용 중'), '부모 보기 안에 잠금 설정');
     ok(app().includes('자주 틀린 한자') && /틀림 \d/.test(app()), '부모 보기에서만 약한 한자');
     ok(app().includes('설정·동기화 (GitHub 토큰)'), '부모 보기: 설정·동기화 버튼');
     click('nav', 'settings');
@@ -1575,6 +1796,21 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     ok(hj.inbox.length === 1 && hj.inbox[0].msg.includes('멋지게') && hj.inbox[0].from === '엄마', '응원 메시지 전송');
     eq(hj.coins, coins0 + 10, '보너스 코인 +10');
     ok(app().includes('최근 보낸 응원'), '보낸 응원 목록');
+    ok(app().includes('오늘 응원 코인을 이미 받았어요: 하준') && /data-act="cheer-coins" data-arg="10" disabled/.test(app()), '같은 날 두 번째 응원 코인 버튼 잠김');
+    click('cheer-coins', '10'); els.cheerMsg.value = '또 응원!'; click('cheer-send');
+    const hjb = saved().profiles.hajun;
+    ok(hjb.coins === coins0 + 10 && hjb.inbox.length === 2 && hjb.inbox[1].coins === 0, '응원 코인은 하루 1번 (메시지는 전송, 코인은 0)');
+    /* PIN 설정 → 다시 들어오면 PIN 으로 확인 */
+    els.pinNew = mkEl('pinNew'); els.pinNew2 = mkEl('pinNew2'); els.pinNew.value = '2468'; els.pinNew2.value = '1357'; click('pin-set');
+    ok(!JSON.parse(store['hanjaWorld.prefs'] || '{}').parentPin, 'PIN 두 번이 다르면 저장 안 함');
+    els.pinNew2.value = '2468'; click('pin-set');
+    const savedPin = JSON.parse(store['hanjaWorld.prefs']).parentPin;
+    ok(savedPin && savedPin !== '2468' && savedPin === HW.pinHash('2468'), 'PIN 저장 (원문이 아닌 해시)');
+    click('parent-lock'); ok(app().includes('PIN (숫자 4~6자리)') && !app().includes('자주 틀린 한자'), '지금 잠그기 → PIN 물음');
+    els.gateAns.value = '0000'; click('parent-unlock'); ok(!app().includes('자주 틀린 한자'), '틀린 PIN → 잠김');
+    els.gateAns.value = '2468'; click('parent-unlock'); ok(app().includes('자주 틀린 한자'), '맞는 PIN → 열림');
+    click('pin-clear'); ok(!JSON.parse(store['hanjaWorld.prefs']).parentPin, 'PIN 끄기');
+    ok(/^[a-z0-9]{1,16}$/.test(store['hanjaWorld.device'] || '') && hjb.coinLog[store['hanjaWorld.device']] && hjb.coinLog[store['hanjaWorld.device']].e >= 10, '코인 장부: 이 기기 ID 칸에 응원 코인 기록');
     click('profile', 'hajun'); click('nav', 'home');
     ok(app().includes('응원 메시지가 왔어요') && app().includes('멋지게'), '아이 홈에 응원 메시지');
     ok(app().includes('class="stamp mom"') && app().includes('참 잘했어요') && app().includes('👩 엄마') && app().includes('+10코인'), '응원 = 큰 도장 (엄마 분홍 도장 + 보너스 코인)');
@@ -1629,6 +1865,8 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     click('arena-tab', 'battle'); ok(app().includes('오늘의 대결') && !app().includes('data-act="battle-'), '없는 탭(battle) → 오늘의 대결 화면');
     click('nav', 'map');
     click('profile', 'parent');
+    ok(app().includes('부모 보기 잠금') && !app().includes('진화 단계'), '아이 화면에서 다시 부모로 → 다시 잠김');
+    els.gateAns.value = String(gateAns()); click('parent-unlock');
     ok(app().includes('보호권') && app().includes('진화 단계') && app().includes('칭호'), '부모 보기: 보호권·칭호·진화');
     ok(app().includes(avImg('hajun')) && app().includes(avImg('hagun')), '부모 보기: 형제 얼굴 그림 아바타');
     click('profile', 'hajun');
@@ -1637,7 +1875,8 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
   }).catch(e => { ok(false, 'UI 흐름 오류: ' + e.message); finish(); });
 }
 function await_(ms) { return new Promise(r => setTimeout(r, ms)); }
-function finish() {
+function finish() { Promise.resolve(autoSyncTest).then(report); }
+function report() {
   console.log('\n결과: ' + pass + '개 통과, ' + fail + '개 실패');
   if (fail) { console.log('실패 목록:\n - ' + fails.join('\n - ')); process.exitCode = 1; }
 }

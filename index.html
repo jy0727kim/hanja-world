@@ -61,6 +61,9 @@ input,select{font:inherit;letter-spacing:inherit}
 @media (max-width:560px){.set-btn .long{display:none}.set-btn .short{display:inline}}
 .sync-cta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:2px dashed var(--accent);background:#fffbeb}
 .sync-cta p{margin:0;flex:1;min-width:180px}
+.sync-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:6px 12px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:.82rem;color:#166534}
+.sync-status.err{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.sync-status code{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.04em}
 #sync{scroll-margin-top:80px;border:2px solid var(--accent)}
 #sync .field input{font-size:1rem;padding:12px 14px}
 
@@ -2898,6 +2901,8 @@ function renderHeader() {
   var cfg = syncCfg(), dot = $('#syncDot');
   dot.className = 'sync-dot' + (syncBusy ? ' busy' : cfg.lastError ? ' err' : cfg.gistId && cfg.token ? ' ok' : '');
   dot.title = cfg.gistId && cfg.token ? (cfg.lastError ? '동기화 오류: ' + cfg.lastError : '형제 데이터 동기화 켜짐') : '동기화 꺼짐 (이 기기에만 저장)';
+  var hs = $('#homeSync');   /* 홈 상태줄은 화면을 다시 그리지 않고 글자만 갱신 */
+  if (hs && cfg.token && cfg.gistId) { hs.className = 'sync-status' + (cfg.lastError && !syncBusy ? ' err' : ''); hs.innerHTML = syncStatusInner(cfg); }
 }
 
 /* ---------- 홈 ---------- */
@@ -2949,7 +2954,7 @@ function viewHome() {
     (di.ready ? '<button class="btn small" data-act="go-arena" data-arg="duel">⚔️ 오늘의 대결 ' + (myDuel ? '완료 ✓' : '3분') + '</button>' : '') + '</div></div>' +
     '<button class="btn primary" data-act="nav" data-arg="learn">' + (me.ms.complete ? '복습하기' : '미션 하러 가기') + '</button></div>' : '';
   var sc = syncCfg();
-  var syncCta = sc.token && sc.gistId ? '' : '<section class="panel sync-cta"><span style="font-size:2rem">☁️</span><p><b>형제 기록 동기화가 꺼져 있어요</b><br><span class="muted" style="font-size:.88rem">부모님과 함께 GitHub 토큰을 넣으면 두 패드의 기록이 합쳐져요.</span></p>' +
+  var syncCta = sc.token && sc.gistId ? '<div class="sync-status' + (sc.lastError && !syncBusy ? ' err' : '') + '" id="homeSync" role="status">' + syncStatusInner(sc) + '</div>' : '<section class="panel sync-cta"><span style="font-size:2rem">☁️</span><p><b>형제 기록 동기화가 꺼져 있어요</b><br><span class="muted" style="font-size:.88rem">부모님과 함께 GitHub 토큰을 넣으면 두 패드의 기록이 합쳐져요.</span></p>' +
     '<button class="btn primary" data-act="nav" data-arg="settings">⚙️ 설정·동기화 열기</button></section>';
   return homeHero(n) + ev + inbox + hello + (me ? motivationPanel(n) : '') + syncCta +
     '<div class="grid2"><section class="panel"><h2>⚔️ 형제 대결 보드 <span class="sub">XP가 높은 쪽이 왕관!</span></h2>' +
@@ -3948,6 +3953,24 @@ function flipCard(i) {
 function syncCfg() { try { var c = JSON.parse(lsGet(SYNC) || '{}'); return c && typeof c === 'object' ? c : {}; } catch (e) { return {}; } }
 function setSyncCfg(c) { lsSet(SYNC, JSON.stringify(c)); }
 var syncTimer = null, syncBusy = false;
+var AUTO_SYNC_MS = 30000;   /* 화면이 켜져 있는 동안 형제 기록을 가져오는 주기 */
+/* 두 패드가 같은 Gist를 쓰는지 부모가 비교할 수 있도록 끝 6자리만 보여 줌 */
+function gistTail(id) { return id ? '…' + String(id).slice(-6) : ''; }
+function syncTimeStr(t) {
+  if (!t) return '';
+  var d = new Date(t), n = new Date();
+  return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+function syncStatusInner(c) {
+  var state = syncBusy ? '⏳ 동기화 중…' : c.lastError ? '⚠️ 동기화 오류: ' + esc(c.lastError) : c.lastSync ? '☁️ 마지막 동기화 ' + esc(syncTimeStr(c.lastSync)) : '☁️ 아직 동기화 전';
+  return '<span>' + state + '</span><span class="muted">·</span><span>Gist <code>' + esc(gistTail(c.gistId)) + '</code></span>';
+}
+/* 자동 동기화 (30초 주기 · focus · visibilitychange) — 화면이 보이고, 동기화 중이 아니고, 토큰+Gist가 있을 때만 */
+function autoSync() {
+  if (document.hidden || syncBusy) return;
+  var c = syncCfg(); if (!c.token || !c.gistId) return;
+  doSync(true);
+}
 function scheduleSync() {
   var c = syncCfg(); if (!c.token || !c.gistId) return;
   clearTimeout(syncTimer); syncTimer = setTimeout(function () { doSync(true); }, 5000);
@@ -4050,7 +4073,7 @@ function syncPanel() {
     '<div class="field"><label for="ghToken">GitHub 토큰 (gist 권한)</label><input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_... 또는 github_pat_..." value="' + esc(c.token || '') + '"></div>' +
     '<div class="field"><label for="ghGist">Gist ID <span class="muted">(비워 두면 새로 만들어요)</span></label><input id="ghGist" type="text" autocomplete="off" spellcheck="false" placeholder="예: 3f2a9c..." value="' + esc(c.gistId || '') + '"></div>' +
     '<div class="row"><button class="btn primary" data-act="sync-save">저장하고 동기화</button><button class="btn" data-act="sync-now"' + (c.token ? '' : ' disabled') + '>지금 동기화</button><button class="btn" data-act="sync-off"' + (c.token || c.gistId ? '' : ' disabled') + '>연결 해제</button></div>' +
-    '<p style="font-size:.85rem">' + (syncBusy ? '⏳ 동기화 중…' : c.lastError ? '⚠️ ' + esc(c.lastError) : c.lastSync ? '✅ 마지막 동기화: ' + new Date(c.lastSync).toLocaleString('ko-KR') : '아직 동기화하지 않았어요') + '</p>' +
+    '<p style="font-size:.85rem">' + (syncBusy ? '⏳ 동기화 중…' : c.lastError ? '⚠️ ' + esc(c.lastError) : c.lastSync ? '✅ 마지막 동기화: ' + new Date(c.lastSync).toLocaleString('ko-KR') : '아직 동기화하지 않았어요') + (c.gistId ? ' · Gist 끝자리 <code>' + esc(gistTail(c.gistId)) + '</code>' : '') + '</p>' +
     '<div class="help"><b>설정 방법 (부모님과 함께)</b><ol><li>GitHub → Settings → Developer settings → Personal access tokens에서 <b>gist</b> 권한만 있는 토큰을 만들어요.</li><li>첫 기기: 토큰만 넣고 "저장하고 동기화" → Gist ID가 자동으로 채워져요.</li><li>둘째 기기: 같은 토큰과 그 Gist ID를 넣어요.</li></ol>토큰은 이 기기의 브라우저에만 저장되고, 사이트 코드나 Gist 안에는 들어가지 않아요.<br>새로 만드는 Gist는 <b>secret Gist</b>예요. 검색에는 나오지 않지만 <b>링크를 아는 사람은 볼 수 있어요</b>. Gist 주소를 다른 사람에게 알려 주지 마세요.</div></section>';
 }
 function backupPanel() {
@@ -4402,7 +4425,9 @@ window.addEventListener('hashchange', function () { var r = location.hash.slice(
 window.addEventListener('storage', function (e) { if (e.key === KEY) { data = HW.normalizeData(e.newValue); render(); } });
 document.addEventListener('visibilitychange', function () {
   if (document.hidden) { if (isParent() && parentUnlocked) { lockParent(); render(); } return; }
-  if (!document.hidden) { var c = syncCfg(); if (c.token && c.gistId) doSync(true); } });
+  autoSync(); });
+window.addEventListener('focus', autoSync);
+setInterval(autoSync, AUTO_SYNC_MS);
 
 /* ---------- 시작 ---------- */
 try {

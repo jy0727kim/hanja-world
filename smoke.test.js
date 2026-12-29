@@ -2149,11 +2149,22 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     eq(saved().profiles.hajun.coins, c0, '잠금 중 응원 보내기 동작 무시');
     els.gateAns.value = String(gateAns()); click('parent-unlock');
     ok(app().includes('부모 보기') && app().includes('하준') && app().includes('하건') && app().includes('읽기 전용'), '부모 보기: 두 아이 한 화면');
-    ok(app().includes('부모 보기 잠금 <span class="sub">계산 문제 사용 중'), '부모 보기 안에 잠금 설정');
+    ok(app().includes('부모 PIN 정하기 <span class="sub">계산 문제 사용 중'), '부모 보기 안에 PIN 정하기 패널');
+    {
+      /* PIN 패널은 부모 보기 맨 위 (제목 패널 바로 다음 패널) — 아이 기록·응원보다 먼저 */
+      const h = app(), iPin = h.indexOf('id="parentLockPanel"');
+      const panels = h.match(/<section class="panel[^"]*"[^>]*>/g) || [];
+      ok(iPin > 0 && h.indexOf('👪 부모 보기') < iPin, 'PIN 패널: 부모 보기 제목 아래');
+      ok(panels.length > 2 && panels[1].includes('id="parentLockPanel"'), 'PIN 패널: 두 번째 패널(제목 바로 아래) ' + (panels[1] || ''));
+      ok(iPin < h.indexOf('class="parent-grid"') && iPin < h.indexOf('💌 응원 보내기'), 'PIN 패널: 아이 기록·응원보다 위');
+      ok(h.includes('아직 PIN이 없어요 — 숫자 4~6자리를 두 번 넣고 PIN 저장을 누르세요. 시간 연장도 이 PIN으로만 됩니다') && !h.includes('바꾸려면 새 PIN을 넣으세요'), 'PIN 미설정 안내 문구');
+      ok(h.includes('id="pinNew"') && h.includes('id="pinNew2"') && h.includes('data-act="pin-set"'), 'PIN 패널: 입력 두 칸 + 저장 버튼');
+    }
     ok(app().includes('자주 틀린 한자') && /틀림 \d/.test(app()), '부모 보기에서만 약한 한자');
     ok(app().includes('설정·동기화 (GitHub 토큰)'), '부모 보기: 설정·동기화 버튼');
     click('nav', 'settings');
     ok(app().includes('id="ghToken"') && app().includes('GitHub 토큰 · 동기화 설정') && app().includes('부모 보기로 돌아가기') && !app().includes('캐릭터 의상'), '부모 보기에서도 동기화 설정 열림');
+    ok(app().includes('id="parentLockPanel"') && app().includes('부모 PIN 정하기') && app().indexOf('id="parentLockPanel"') < app().indexOf('id="ghToken"'), '부모 설정에도 PIN 정하기 패널 (동기화 위)');
     click('nav', 'home');
     ok(app().includes('자주 틀린 한자'), '부모 설정 → 부모 보기로 돌아가기');
     const coins0 = saved().profiles.hajun.coins;
@@ -2172,6 +2183,8 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     els.pinNew2.value = '2468'; click('pin-set');
     const savedPin = JSON.parse(store['hanjaWorld.prefs']).parentPin;
     ok(savedPin && savedPin !== '2468' && savedPin === HW.pinHash('2468'), 'PIN 저장 (원문이 아닌 해시)');
+    ok(app().includes('PIN 사용 중 — 바꾸려면 새 PIN을 넣으세요') && !app().includes('아직 PIN이 없어요') && app().indexOf('id="parentLockPanel"') < app().indexOf('class="parent-grid"'), 'PIN 설정 후 안내 문구 · 여전히 맨 위');
+    click('nav', 'settings'); ok(app().includes('PIN 사용 중 — 바꾸려면 새 PIN을 넣으세요'), '부모 설정에서도 PIN 사용 중 안내'); click('nav', 'home');
     click('parent-lock'); ok(app().includes('PIN (숫자 4~6자리)') && !app().includes('자주 틀린 한자'), '지금 잠그기 → PIN 물음');
     els.gateAns.value = '0000'; click('parent-unlock'); ok(!app().includes('자주 틀린 한자'), '틀린 PIN → 잠김');
     els.gateAns.value = '2468'; click('parent-unlock'); ok(app().includes('자주 틀린 한자'), '맞는 PIN → 열림');

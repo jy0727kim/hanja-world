@@ -3919,7 +3919,10 @@ function viewParentLock() {
     '<p class="muted" style="font-size:.85rem;margin:12px 0 6px">아이라면 여기로 돌아가요</p><div class="row">' + kids + '</div></section>';
 }
 function parentLockPanel() {
-  return '<section class="panel"><h2>🔒 부모 보기 잠금 <span class="sub">' + (prefs.parentPin ? 'PIN 사용 중' : '계산 문제 사용 중') + '</span></h2>' +
+  return '<section class="panel" id="parentLockPanel"><h2>🔒 부모 PIN 정하기 <span class="sub">' + (prefs.parentPin ? 'PIN 사용 중' : '계산 문제 사용 중') + '</span></h2>' +
+    '<p class="pin-status" style="font-weight:800;margin:0 0 6px">' + (prefs.parentPin
+      ? '✅ PIN 사용 중 — 바꾸려면 새 PIN을 넣으세요'
+      : '⚠️ 아직 PIN이 없어요 — 숫자 4~6자리를 두 번 넣고 PIN 저장을 누르세요. 시간 연장도 이 PIN으로만 됩니다') + '</p>' +
     '<p class="muted" style="font-size:.85rem;margin-top:0">부모 보기에 들어올 때마다 확인해요. PIN을 정하면 계산 문제 대신 PIN을 물어요. PIN은 이 기기에만 저장되고 동기화되지 않아요.</p>' +
     '<div class="row"><div class="field" style="flex:1"><label for="pinNew">새 PIN (숫자 4~6자리)</label><input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>' +
     '<div class="field" style="flex:1"><label for="pinNew2">한 번 더</label><input id="pinNew2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div></div>' +
@@ -3971,7 +3974,7 @@ function viewParent() {
     })() + '</section>';
   return '<section class="panel"><h2>👪 부모 보기 <span class="sub">읽기 전용 · ' + esc(prefs.parentName) + '</span></h2><p class="muted" style="margin:0">하준이와 하건이의 공부 내용을 한 화면에서 봐요. 형제 비교는 아이 패드에도 보이지만, <b>자주 틀린 한자</b>는 여기에서만 보여요.</p>' +
     '<div class="row" style="margin-top:8px"><button class="btn small" data-act="parent-name" data-arg="엄마">엄마</button><button class="btn small" data-act="parent-name" data-arg="아빠">아빠</button><button class="btn small" data-act="sync-now">☁️ 지금 동기화</button><button class="btn small primary" data-act="nav" data-arg="settings">⚙️ 설정·동기화 (GitHub 토큰)</button></div></section>' +
-    '<div class="parent-grid">' + cols + '</div>' + cheer + parentLockPanel() + '<footer class="credit">한자 월드 · 글코 제작</footer>';
+    parentLockPanel() + '<div class="parent-grid">' + cols + '</div>' + cheer + '<footer class="credit">한자 월드 · 글코 제작</footer>';
 }
 
 /* ---------- 카드북 ---------- */
@@ -4297,9 +4300,9 @@ function syncPanel() {
 function backupPanel() {
   return '<section class="panel"><h2>💾 백업</h2><div class="row"><button class="btn" data-act="backup-export">백업 파일 내려받기</button><label class="btn" style="cursor:pointer">백업 합치기<input type="file" id="importFile" accept="application/json,.json" hidden></label></div><p class="muted" style="font-size:.82rem">백업을 합칠 때도 두 기록이 필드별로 합쳐져요 (배운 한자·카드·응원은 모두 남아요).</p></section>';
 }
-/* 부모 보기에서 여는 설정: 동기화 + 백업만 */
+/* 부모 보기에서 여는 설정: PIN 정하기 + 동기화 + 백업 */
 function viewParentSettings() {
-  return '<div class="row" style="margin-bottom:12px"><button class="btn" data-act="nav" data-arg="home">← 부모 보기로 돌아가기</button></div>' + syncPanel() + backupPanel();
+  return '<div class="row" style="margin-bottom:12px"><button class="btn" data-act="nav" data-arg="home">← 부모 보기로 돌아가기</button></div>' + parentLockPanel() + syncPanel() + backupPanel();
 }
 
 /* ---------- 프로필 선택 ---------- */
@@ -4366,7 +4369,7 @@ var ACTS = {
     if (!v) { toast('답을 넣어 주세요'); return; }
     var okk = gateMode === 'pin' ? HW.pinHash(v) === prefs.parentPin : !!gate && Number(v) === gate.answer && /^\d+$/.test(v);
     if (!okk) { toast(gateMode === 'pin' ? 'PIN이 맞지 않아요' : '답이 맞지 않아요. 새 문제를 낼게요'); if (gateMode !== 'pin') newGate(gateMode); render(); return; }
-    if (gateMode === 'forgot') { prefs.parentPin = ''; savePrefs(); toast('PIN을 지웠어요. 아래 잠금 설정에서 새로 정할 수 있어요'); }
+    if (gateMode === 'forgot') { prefs.parentPin = ''; savePrefs(); toast('PIN을 지웠어요. 맨 위 \'부모 PIN 정하기\'에서 새로 정할 수 있어요'); }
     parentUnlocked = true; gate = null; window.scrollTo(0, 0); render();
   },
   'parent-gate-new': function () { newGate('math'); render(); },

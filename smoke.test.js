@@ -1452,20 +1452,23 @@ section('35. 퀴즈: 아직 안 배운 한자는 낱말·예문에 나오지 않
   });
 }
 
-section('36. 자동 동기화 — 30초 주기 pull · focus · 숨김/동기화 중 건너뜀 · 홈 상태줄');
+section('36. 자동 동기화 — 2분 주기 pull · 불필요한 PATCH 생략 · 탭 락 · 60초 제한 · 403/429 백오프 · 홈 상태줄');
 /* 가짜 DOM + 가짜 GitHub(fetch)로 UI를 따로 부팅해서, 화면을 켜 둔 채 형제 기록이 들어오는지 확인 */
 const autoSyncTest = (function () {
-  const els = {}, listeners = {}, winL = {}, intervals = [];
+  const els = {}, listeners = {}, winL = {}, intervals = [], made = [];
   const mkEl = (id) => ({ id, innerHTML: '', textContent: '', hidden: id === 'recovery', className: '', value: '', dataset: {}, style: {}, disabled: false,
     classList: { toggle() {}, add() {}, remove() {} }, appendChild() {}, remove() {}, addEventListener() {},
     querySelector() { return null; }, querySelectorAll() { return []; }, getContext() { return null; }, clientWidth: 320 });
   const GID = 'abcdef0123456789fedcba', KEY = 'hanjaWorld.v1';
   const store = { 'hanjaWorld.current': 'hajun', 'hanjaWorld.sync': J({ token: 'tok', gistId: GID }) };
   const base = HW.createDefaultData();
-  let remote = J(base), gets = 0, patches = 0, hold = null;
-  const resp = (obj) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(obj) });
+  let remote = J(base), gets = 0, patches = 0, hold = null, failNext = null;
+  const resp = (obj) => Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, json: () => Promise.resolve(obj) });
+  /* failNext = { status, headers } → 다음 GET 한 번을 GitHub 오류 응답으로 */
+  const errResp = (f) => Promise.resolve({ ok: false, status: f.status, headers: { get: k => { const h = f.headers || {}; return k.toLowerCase() in h ? h[k.toLowerCase()] : null; } }, json: () => Promise.resolve({}) });
   function fetch(url, opt) {
     const m = (opt && opt.method) || 'GET';
+    if (m === 'GET' && failNext) { gets++; const f = failNext; failNext = null; return errResp(f); }
     if (m === 'GET') { gets++; const r = resp({ id: GID, files: { 'hanja-world.json': { content: remote } } }); return hold ? hold.then(() => r) : r; }
     if (m === 'PATCH') { patches++; remote = JSON.parse(opt.body).files['hanja-world.json'].content; return resp({ id: GID }); }
     return Promise.reject(new Error('unexpected ' + m));
@@ -1474,7 +1477,7 @@ const autoSyncTest = (function () {
     querySelector(sel) { if (sel[0] === '#') { const id = sel.slice(1); return els[id] || (els[id] = mkEl(id)); } return null; },
     querySelectorAll() { return []; },
     addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
-    createElement() { return mkEl('tmp'); },
+    createElement() { const e = mkEl('tmp'); made.push(e); return e; },   /* 토스트 문구 확인용 */
     documentElement: {}, hidden: false, body: { appendChild() {} }
   };
   const ctx = {
@@ -1491,13 +1494,29 @@ const autoSyncTest = (function () {
   try { vm.runInContext(script('subject-hanja'), ctx); vm.runInContext(script('hw-core'), ctx); vm.runInContext(script('hw-ui'), ctx); } catch (e) { bootErr = e; }
   ok(!bootErr, '자동 동기화 UI 부팅 ' + (bootErr && bootErr.message));
   const app = () => els.app.innerHTML, sync = () => JSON.parse(store['hanjaWorld.sync']);
-  const tick = intervals.find(t => t.ms === 30000);
-  ok(!!tick, '화면이 켜져 있는 동안 30초마다 자동 동기화 타이머 등록');
+  const tick = intervals.find(t => t.ms === 120000);
+  ok(!!tick, '화면이 켜져 있는 동안 2분(120000ms)마다 자동 동기화 타이머 등록');
+  ok(!intervals.some(t => t.ms === 30000), '예전 30초 주기 타이머는 없음');
   ok((winL.focus || []).length >= 1, 'window focus 이벤트에 동기화 연결');
   const hagunLv = () => { const h = app().slice(app().indexOf('vs-col hagun')); return (h.match(/class="lv">Lv\.(\d+)/) || [])[1]; };
   const flush = () => await_(20);
+  /* 자동 동기화는 마지막 시도 후 60초 안이면 건너뜀 → 다음 tick 전에 시도 시각을 과거로 돌림 */
+  const rewind = () => { const s = sync(); if (s.lastAttempt) { s.lastAttempt -= 61000; store['hanjaWorld.sync'] = J(s); } };
+  const focus = () => (winL.focus || []).forEach(f => f());
+  function click(act, arg) { const el = { dataset: { act, arg }, disabled: false }; (listeners.click || []).forEach(fn => fn({ target: { closest: () => el } })); }
+  const toastHas = (s) => made.some(e => String(e.textContent).includes(s));
+  const LOCK = 'hanjaWorld.syncLock';
+  let p0 = 0;   /* 시작 동기화 뒤 PATCH 수 (홈 화면이 오늘 미션을 만들어 로컬이 달라졌으면 1번 올라갈 수 있음) */
   return flush().then(() => {
     eq(gets, 1, '시작할 때 1번 동기화');
+    p0 = patches;
+    ok(p0 <= 1, '시작 동기화 PATCH는 많아야 1번');
+    ok(sync().lastAttempt > 0, '동기화 시도 시각(lastAttempt) 기록');
+    ok(!store[LOCK] || JSON.parse(store[LOCK]).until === 0, '동기화가 끝나면 탭 락 해제');
+    tick.fn(); focus();
+    return flush();
+  }).then(() => {
+    eq(gets, 1, '마지막 시도 후 60초 안에는 주기·focus 자동 동기화 건너뜀');
     ok(app().includes('id="homeSync"') && app().includes('…' + GID.slice(-6)), '동기화 켜짐: 홈 상태줄 + Gist 끝 6자리');
     ok(els.homeSync && els.homeSync.innerHTML.includes('마지막 동기화') && els.homeSync.innerHTML.includes('…' + GID.slice(-6)), '변경 없는 동기화 후에도 홈 상태줄 마지막 동기화 시각이 제자리에서 갱신');
     ok(!app().includes('형제 기록 동기화가 꺼져 있어요'), '동기화 켜짐: 꺼짐 안내(CTA)는 숨김');
@@ -1505,38 +1524,146 @@ const autoSyncTest = (function () {
     /* 다른 패드에서 하건이 공부함 → Gist에만 반영 (이 패드는 화면을 켜 둔 채) */
     const other = HW.normalizeData(remote); other.profiles.hagun.xp = 999; remote = J(other);
     const before = hagunLv();
-    tick.fn();
+    rewind(); tick.fn();
     return flush().then(() => {
-      eq(gets, 2, '30초 주기 동기화 → Gist pull');
+      eq(gets, 2, '2분 주기 동기화 → Gist pull');
       eq(JSON.parse(store[KEY]).profiles.hagun.xp, 999, '형제(하건) XP가 이 패드에 병합 저장');
       ok(hagunLv() === String(HW.levelInfo(999).level) && hagunLv() !== before, '홈 형제 대결 보드: 하건 레벨이 화면에 바로 갱신 (Lv.' + before + ' → Lv.' + hagunLv() + ')');
-      ok(patches >= 2, '병합 결과를 Gist에 다시 저장 (PATCH)');
-      /* 화면이 숨겨져 있으면 건너뜀 */
-      document.hidden = true; tick.fn(); (winL.focus || []).forEach(f => f());
+      eq(patches, p0, '로컬 변경 없이 원격 변경만 받아 병합 결과가 원격과 같으면 PATCH 안 함');
+      /* 이 패드에서 하준이 공부함 (다른 탭/저장 → storage 이벤트로 로컬 데이터 갱신) */
+      const mine = JSON.parse(store[KEY]); mine.profiles.hajun.xp = 500; mine.profiles.hajun.updatedAt = Date.now(); mine.updatedAt = Date.now();
+      store[KEY] = J(mine); (winL.storage || []).forEach(f => f({ key: KEY, newValue: store[KEY] }));
+      rewind(); tick.fn();
       return flush();
     }).then(() => {
-      eq(gets, 2, '화면이 숨겨져 있으면 주기·focus 동기화 건너뜀');
+      eq(gets, 3, '로컬 변경 후 주기 동기화 → pull');
+      eq(patches, p0 + 1, '로컬 변경이 병합되면 PATCH 함');
+      eq(HW.normalizeData(remote).profiles.hajun.xp, 500, 'Gist에 하준 XP 업로드');
+      eq(HW.normalizeData(remote).profiles.hagun.xp, 999, 'Gist의 하건 XP 유지');
+      /* 화면이 숨겨져 있으면 건너뜀 */
+      rewind(); document.hidden = true; tick.fn(); focus();
+      return flush();
+    }).then(() => {
+      eq(gets, 3, '화면이 숨겨져 있으면 주기·focus 동기화 건너뜀');
       document.hidden = false;
       /* 동기화 중이면 건너뜀 */
       let release; hold = new Promise(r => { release = r; });
-      tick.fn(); tick.fn(); (winL.focus || []).forEach(f => f());
-      eq(gets, 3, '동기화 중(syncBusy)에는 겹쳐 실행하지 않음');
+      rewind(); tick.fn(); rewind(); tick.fn(); focus();
+      eq(gets, 4, '동기화 중(syncBusy)에는 겹쳐 실행하지 않음');
       hold = null; release();
       return flush();
     }).then(() => {
-      (winL.focus || []).forEach(f => f());
+      rewind(); focus();
       return flush();
     }).then(() => {
-      eq(gets, 4, 'window focus → 동기화');
+      eq(gets, 5, 'window focus → 동기화');
+      eq(patches, p0 + 1, '변경이 없으면 동기화해도 PATCH 안 함');
+      focus(); focus();
+      return flush();
+    }).then(() => {
+      eq(gets, 5, 'focus 연타는 60초 제한으로 건너뜀');
+      /* 다른 탭이 락을 쥐고 있으면 */
+      store[LOCK] = J({ id: 'other-tab', until: Date.now() + 30000 });
+      rewind(); tick.fn(); focus();
+      return flush();
+    }).then(() => {
+      eq(gets, 5, '다른 탭이 동기화 락을 쥐고 있으면 자동 동기화 조용히 건너뜀');
+      click('sync-now');
+      return flush();
+    }).then(() => {
+      eq(gets, 5, '다른 탭 락이 있으면 수동 동기화도 요청 안 함');
+      ok(toastHas('다른 탭에서 동기화 중'), '수동 동기화: "다른 탭에서 동기화 중" 안내');
+      store[LOCK] = J({ id: 'other-tab', until: Date.now() - 1 });   /* 락 만료 */
+      /* 403 + retry-after → 요청 한도 백오프 */
+      failNext = { status: 403, headers: { 'retry-after': '600', 'x-ratelimit-remaining': '0' } };
+      rewind(); tick.fn();
+      return flush();
+    }).then(() => {
+      eq(gets, 6, '락이 만료되면 다시 자동 동기화');
+      const s = sync(), left = s.backoffUntil - Date.now();
+      ok(left > 590000 && left <= 600000, 'rate limit 403: retry-after(600초)만큼 backoffUntil 저장 (' + Math.round(left / 1000) + '초)');
+      eq(s.failCount, 1, 'failCount 기록');
+      ok(/한도/.test(s.lastError) && /약 10분/.test(s.lastError) && /탭을 하나만/.test(s.lastError), '오류 문구: 요청 한도 · 약 10분 멈춤 · 탭 하나만 안내 (' + s.lastError + ')');
+      ok(els.homeSync && els.homeSync.innerHTML.includes('자동 동기화 멈춤') && els.homeSync.innerHTML.includes('뒤 재시도'), '홈 상태줄: "자동 동기화 멈춤 · 약 N분 뒤 재시도"');
+      ok(!store[LOCK] || JSON.parse(store[LOCK]).until <= Date.now(), '실패해도 탭 락 해제');
+      rewind(); tick.fn(); focus();
+      return flush();
+    }).then(() => {
+      eq(gets, 6, '백오프 중에는 다음 자동 tick·focus에서 GET 안 함');
+      click('sync-now');   /* 수동 동기화는 백오프·60초 제한을 받지 않음 */
+      return flush();
+    }).then(() => {
+      eq(gets, 7, '백오프 중에도 수동 동기화(지금 동기화)는 실행');
+      const s = sync();
+      ok(!s.backoffUntil && !s.failCount && !s.lastError, '성공하면 backoffUntil·failCount·lastError 제거');
+      /* 권한 403 (rate limit 신호 없음) */
+      failNext = { status: 403 };
+      click('sync-now');
+      return flush();
+    }).then(() => {
+      const s = sync();
+      eq(gets, 8, '권한 403 수동 동기화 시도');
+      ok(/이 토큰으로는 이 Gist를 수정할 수 없어요/.test(s.lastError) && /Gist를 만든 계정의 토큰/.test(s.lastError), '권한 403 안내 문구 (' + s.lastError + ')');
+      ok(s.backoffUntil - Date.now() > 5 * 3600000, '권한 403: 자동 동기화 길게 멈춤 (6시간)');
+      rewind(); tick.fn();
+      return flush();
+    }).then(() => {
+      eq(gets, 8, '권한 403 뒤 자동 동기화 안 함');
+      /* 설정 저장 → 백오프 초기화 후 수동 동기화 */
+      document.querySelector('#ghToken').value = 'tok'; document.querySelector('#ghGist').value = GID;
+      click('sync-save');
+      return flush();
+    }).then(() => {
+      const s = sync();
+      eq(gets, 9, '설정 저장(sync-save) → 바로 동기화');
+      ok(!s.backoffUntil && !s.failCount && !s.lastError, '설정 저장 후 백오프 초기화');
+      /* 429, 헤더 없음 → 지수 백오프 5분부터 */
+      failNext = { status: 429 };
+      click('sync-now');
+      return flush();
+    }).then(() => {
+      const left = sync().backoffUntil - Date.now();
+      ok(left > 290000 && left <= 300000, '429 + 헤더 없음: 5분 백오프 (' + Math.round(left / 1000) + '초)');
+      failNext = { status: 429 };
+      click('sync-now');
+      return flush();
+    }).then(() => {
+      const s = sync(), left = s.backoffUntil - Date.now();
+      ok(s.failCount === 2 && left > 590000 && left <= 600000, '연속 실패: 10분으로 늘어남 (' + Math.round(left / 1000) + '초)');
+      /* x-ratelimit-reset 까지 대기 */
+      failNext = { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 1800) } };
+      click('sync-now');
+      return flush();
+    }).then(() => {
+      const left = sync().backoffUntil - Date.now();
+      ok(left > 1790000 && left <= 1800000, 'x-ratelimit-remaining=0: x-ratelimit-reset 시각까지 멈춤 (' + Math.round(left / 1000) + '초)');
+      /* 그 밖의 오류 → 짧은 백오프 */
+      click('sync-save');
+      return flush();
+    }).then(() => {
+      failNext = { status: 500 };
+      click('sync-now');
+      return flush();
+    }).then(() => {
+      const s = sync(), left = s.backoffUntil - Date.now();
+      ok(left > 50000 && left <= 60000 && /500/.test(s.lastError), '그 밖의 오류(500): 1분 짧은 백오프 (' + Math.round(left / 1000) + '초)');
+      rewind(); tick.fn();
+      return flush();
+    }).then(() => {
+      eq(gets, 14, '짧은 백오프 중에도 자동 재시도 안 함');
+      click('sync-save');
+      return flush();
+    }).then(() => {
       /* 토큰이 없으면 자동 동기화 안 함 */
+      const g0 = gets;
       store['hanjaWorld.sync'] = J({ gistId: GID }); tick.fn();
-      return flush();
-    }).then(() => {
-      eq(gets, 4, '토큰이 없으면 주기 동기화 안 함');
-      store['hanjaWorld.sync'] = J({ token: 'tok' }); tick.fn();
-      return flush();
-    }).then(() => {
-      eq(gets, 4, 'Gist ID가 없으면 주기 동기화 안 함 (새 Gist 자동 생성 금지)');
+      return flush().then(() => {
+        eq(gets, g0, '토큰이 없으면 주기 동기화 안 함');
+        store['hanjaWorld.sync'] = J({ token: 'tok' }); tick.fn();
+        return flush();
+      }).then(() => {
+        eq(gets, g0, 'Gist ID가 없으면 주기 동기화 안 함 (새 Gist 자동 생성 금지)');
+      });
     });
   }).catch(e => ok(false, '자동 동기화 흐름 오류: ' + e.message));
 })();

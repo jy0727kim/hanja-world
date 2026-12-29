@@ -3953,7 +3953,11 @@ function flipCard(i) {
 function syncCfg() { try { var c = JSON.parse(lsGet(SYNC) || '{}'); return c && typeof c === 'object' ? c : {}; } catch (e) { return {}; } }
 function setSyncCfg(c) { lsSet(SYNC, JSON.stringify(c)); }
 var syncTimer = null, syncBusy = false;
-var AUTO_SYNC_MS = 30000;   /* 화면이 켜져 있는 동안 형제 기록을 가져오는 주기 */
+var AUTO_SYNC_MS = 120000;        /* 화면이 켜져 있는 동안 형제 기록을 가져오는 주기 (2분) — 탭이 여러 개면 GitHub 한도(403)에 걸리기 쉬워 넉넉하게 */
+var SYNC_MIN_GAP_MS = 60000;      /* 자동 동기화는 마지막 시도 후 60초 안이면 건너뜀 (focus 연타·여러 탭 순차 실행 방지). 수동 동기화는 제한 없음 */
+var SYNC_DEBOUNCE_MS = 15000;     /* 저장 후 업로드까지 기다리는 시간 */
+var SYNC_LOCK = 'hanjaWorld.syncLock', SYNC_LOCK_MS = 30000;   /* 탭 사이 리스 락: 한 번에 한 탭만 동기화 */
+var TAB_ID = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 /* 두 패드가 같은 Gist를 쓰는지 부모가 비교할 수 있도록 끝 6자리만 보여 줌 */
 function gistTail(id) { return id ? '…' + String(id).slice(-6) : ''; }
 function syncTimeStr(t) {
@@ -3961,19 +3965,44 @@ function syncTimeStr(t) {
   var d = new Date(t), n = new Date();
   return d.toDateString() === n.toDateString() ? d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
+function syncWaitStr(ms) { var m = Math.max(1, Math.ceil(ms / 60000)); return m >= 90 ? '약 ' + Math.round(m / 60) + '시간' : '약 ' + m + '분'; }
+function syncBackoffLeft(c) { var left = (c.backoffUntil || 0) - Date.now(); return left > 0 ? left : 0; }
+function syncBackoffNote(c) { var left = syncBackoffLeft(c); return left && !syncBusy ? '⏸️ 자동 동기화 멈춤 · ' + syncWaitStr(left) + ' 뒤 재시도' : ''; }
 function syncStatusInner(c) {
   var state = syncBusy ? '⏳ 동기화 중…' : c.lastError ? '⚠️ 동기화 오류: ' + esc(c.lastError) : c.lastSync ? '☁️ 마지막 동기화 ' + esc(syncTimeStr(c.lastSync)) : '☁️ 아직 동기화 전';
-  return '<span>' + state + '</span><span class="muted">·</span><span>Gist <code>' + esc(gistTail(c.gistId)) + '</code></span>';
+  var note = syncBackoffNote(c);
+  return '<span>' + state + '</span>' + (note ? '<span class="muted">·</span><span>' + esc(note) + '</span>' : '') + '<span class="muted">·</span><span>Gist <code>' + esc(gistTail(c.gistId)) + '</code></span>';
 }
-/* 자동 동기화 (30초 주기 · focus · visibilitychange) — 화면이 보이고, 동기화 중이 아니고, 토큰+Gist가 있을 때만 */
+/* 탭 사이 리스 락 (localStorage). 만료 시각이 지나면 다른 탭이 가져갈 수 있음 */
+function syncLockOther() {
+  try { var l = JSON.parse(lsGet(SYNC_LOCK) || 'null'); return !!(l && l.id !== TAB_ID && l.until > Date.now()); } catch (e) { return false; }
+}
+function takeSyncLock() {
+  if (syncLockOther()) return false;
+  lsSet(SYNC_LOCK, JSON.stringify({ id: TAB_ID, until: Date.now() + SYNC_LOCK_MS }));
+  return !syncLockOther();
+}
+function releaseSyncLock() {
+  try { var l = JSON.parse(lsGet(SYNC_LOCK) || 'null'); if (l && l.id === TAB_ID) lsSet(SYNC_LOCK, JSON.stringify({ id: TAB_ID, until: 0 })); } catch (e) {}
+}
+/* 자동(silent) 동기화를 지금 해도 되는지: 백오프 중이거나 마지막 시도 후 60초 안이면 건너뜀 */
+function autoSyncAllowed(c) {
+  if (syncBackoffLeft(c)) return false;
+  var since = Date.now() - (c.lastAttempt || 0);
+  return !(c.lastAttempt && since >= 0 && since < SYNC_MIN_GAP_MS);
+}
+/* 자동 동기화 (2분 주기 · focus · visibilitychange) — 화면이 보이고, 동기화 중이 아니고, 토큰+Gist가 있을 때만 */
 function autoSync() {
   if (document.hidden || syncBusy) return;
   var c = syncCfg(); if (!c.token || !c.gistId) return;
+  if (syncBackoffLeft(c)) { renderHeader(); return; }   /* 멈춤 중: 남은 시간 안내만 갱신 */
   doSync(true);
 }
 function scheduleSync() {
   var c = syncCfg(); if (!c.token || !c.gistId) return;
-  clearTimeout(syncTimer); syncTimer = setTimeout(function () { doSync(true); }, 5000);
+  var gap = (c.lastAttempt || 0) + SYNC_MIN_GAP_MS - Date.now();   /* 60초 제한에 막히지 않도록 그만큼 늦춤 */
+  var wait = Math.max(SYNC_DEBOUNCE_MS, Math.min(gap + 100, SYNC_MIN_GAP_MS + 100));
+  clearTimeout(syncTimer); syncTimer = setTimeout(function () { syncTimer = null; doSync(true); }, wait);
 }
 function gh(path, method, token, body) {
   return fetch('https://api.github.com' + path, {
@@ -3982,16 +4011,43 @@ function gh(path, method, token, body) {
     body: body ? JSON.stringify(body) : undefined
   }).then(function (r) {
     if (!r.ok) {
-      var msg = r.status === 401 ? '토큰이 올바르지 않아요 (401)' : r.status === 404 ? 'Gist를 찾을 수 없어요. ID와 토큰 권한(gist)을 확인해 주세요 (404)' : r.status === 403 ? '권한이 없거나 요청이 너무 많아요 (403)' : 'GitHub 오류 ' + r.status;
-      throw new Error(msg);
+      var hd = function (k) { try { return r.headers && r.headers.get ? r.headers.get(k) : null; } catch (e) { return null; } };
+      var retryAfter = hd('retry-after'), remaining = hd('x-ratelimit-remaining'), reset = hd('x-ratelimit-reset');
+      var rate = r.status === 429 || retryAfter != null || String(remaining) === '0';
+      var msg = r.status === 401 ? '토큰이 올바르지 않아요 (401)' : r.status === 404 ? 'Gist를 찾을 수 없어요. ID와 토큰 권한(gist)을 확인해 주세요 (404)' :
+        rate ? 'GitHub 요청 한도에 걸렸어요 (' + r.status + ')' : r.status === 403 ? '이 Gist를 수정할 권한이 없어요 (403)' : 'GitHub 오류 ' + r.status;
+      var err = new Error(msg);
+      err.status = r.status; err.retryAfter = retryAfter; err.rateRemaining = remaining; err.rateReset = reset; err.rateLimited = rate;
+      throw err;
     }
     return r.json();
   });
+}
+/* 실패 기록 + 백오프: 한도(429/403+한도 헤더) → retry-after > x-ratelimit-reset > 5·10·20·40·60분, 권한 403 → 6시간 멈춤, 그 밖 → 1·2·4·8·10분 */
+function syncFailure(c, err) {
+  var t = Date.now(), n = (c.failCount || 0) + 1, st = err && err.status, wait, msg;
+  if (err && err.rateLimited) {
+    var ra = parseFloat(err.retryAfter), rs = parseFloat(err.rateReset);
+    wait = ra > 0 ? ra * 1000 : rs > 0 ? rs * 1000 - t : 0;
+    if (!(wait > 0)) wait = Math.min(60, 5 * Math.pow(2, n - 1)) * 60000;
+    wait = Math.max(wait, 60000);
+    msg = 'GitHub 요청 한도에 걸렸어요 (' + st + '). 자동 동기화를 ' + syncWaitStr(wait) + ' 멈췄어요. 이 사이트는 탭을 하나만 열어 두세요';
+  } else if (st === 403) {
+    wait = 6 * 3600000;
+    msg = '이 토큰으로는 이 Gist를 수정할 수 없어요 (403). Gist를 만든 계정의 토큰인지 확인해 주세요. 자동 동기화를 멈췄어요';
+  } else {
+    wait = Math.min(10, Math.pow(2, n - 1)) * 60000;
+    msg = (err && err.message) || String(err);
+  }
+  c.failCount = n; c.backoffUntil = t + wait; c.lastError = msg;
 }
 function doSync(silent) {
   var c = syncCfg();
   if (!c.token) { if (!silent) toast('먼저 GitHub 토큰을 입력해 주세요'); return Promise.resolve(); }
   if (syncBusy) return Promise.resolve();
+  if (silent && !autoSyncAllowed(c)) return Promise.resolve();   /* 자동 동기화만 백오프·60초 제한 적용 (수동은 제한 없음) */
+  if (!takeSyncLock()) { if (!silent) toast('다른 탭에서 동기화 중이에요. 잠시 뒤 다시 눌러 주세요'); return Promise.resolve(); }
+  c.lastAttempt = Date.now(); setSyncCfg(c);
   syncBusy = true; renderHeader();
   var chain, changed = false;
   if (c.gistId) {
@@ -4001,12 +4057,14 @@ function doSync(silent) {
       if (f.truncated && f.raw_url) return fetch(f.raw_url, { cache: 'no-store' }).then(function (r) { return r.text(); });
       return f.content;
     }).then(function (text) {
-      if (text) {
+      var remote = text ? HW.normalizeData(text) : null, remoteStr = remote ? JSON.stringify(remote) : '';
+      if (remote) {
         var before = JSON.stringify(data);
-        data = HW.mergeData(data, HW.normalizeData(text));   /* 필드 단위 병합 (학습 기록 합집합·최댓값, 코인 장부) */
+        data = HW.mergeData(data, remote);   /* 필드 단위 병합 (학습 기록 합집합·최댓값, 코인 장부) */
         changed = JSON.stringify(data) !== before;
       }
       lsSet(KEY, JSON.stringify(data));
+      if (remote && JSON.stringify(data) === remoteStr) return null;   /* 병합 결과가 원격과 같으면 PATCH 생략 (요청 수 절약) */
       return gh('/gists/' + encodeURIComponent(c.gistId), 'PATCH', c.token, { files: (function () { var o = {}; o[GIST_FILE] = { content: JSON.stringify(data) }; return o; })() });
     });
   } else {
@@ -4014,12 +4072,12 @@ function doSync(silent) {
       .then(function (g) { var cc = syncCfg(); cc.gistId = g.id; setSyncCfg(cc); if (!silent) toast('새 secret Gist를 만들었어요 (링크를 아는 사람은 볼 수 있어요)'); });
   }
   return chain.then(function () {
-    var cc = syncCfg(); cc.lastSync = Date.now(); delete cc.lastError; setSyncCfg(cc);
-    syncBusy = false; if (!silent) toast('☁️ 형제 데이터 동기화 완료');
+    var cc = syncCfg(); cc.lastSync = Date.now(); delete cc.lastError; delete cc.backoffUntil; delete cc.failCount; setSyncCfg(cc);
+    releaseSyncLock(); syncBusy = false; if (!silent) toast('☁️ 형제 데이터 동기화 완료');
     afterSync(changed);
   }).catch(function (err) {
-    var cc = syncCfg(); cc.lastError = err.message || String(err); setSyncCfg(cc);
-    syncBusy = false; if (!silent) toast('동기화 실패: ' + cc.lastError);
+    var cc = syncCfg(); syncFailure(cc, err); setSyncCfg(cc);
+    releaseSyncLock(); syncBusy = false; if (!silent) toast('동기화 실패: ' + cc.lastError);
     afterSync(false);
   });
 }
@@ -4073,8 +4131,8 @@ function syncPanel() {
     '<div class="field"><label for="ghToken">GitHub 토큰 (gist 권한)</label><input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_... 또는 github_pat_..." value="' + esc(c.token || '') + '"></div>' +
     '<div class="field"><label for="ghGist">Gist ID <span class="muted">(비워 두면 새로 만들어요)</span></label><input id="ghGist" type="text" autocomplete="off" spellcheck="false" placeholder="예: 3f2a9c..." value="' + esc(c.gistId || '') + '"></div>' +
     '<div class="row"><button class="btn primary" data-act="sync-save">저장하고 동기화</button><button class="btn" data-act="sync-now"' + (c.token ? '' : ' disabled') + '>지금 동기화</button><button class="btn" data-act="sync-off"' + (c.token || c.gistId ? '' : ' disabled') + '>연결 해제</button></div>' +
-    '<p style="font-size:.85rem">' + (syncBusy ? '⏳ 동기화 중…' : c.lastError ? '⚠️ ' + esc(c.lastError) : c.lastSync ? '✅ 마지막 동기화: ' + new Date(c.lastSync).toLocaleString('ko-KR') : '아직 동기화하지 않았어요') + (c.gistId ? ' · Gist 끝자리 <code>' + esc(gistTail(c.gistId)) + '</code>' : '') + '</p>' +
-    '<div class="help"><b>설정 방법 (부모님과 함께)</b><ol><li>GitHub → Settings → Developer settings → Personal access tokens에서 <b>gist</b> 권한만 있는 토큰을 만들어요.</li><li>첫 기기: 토큰만 넣고 "저장하고 동기화" → Gist ID가 자동으로 채워져요.</li><li>둘째 기기: 같은 토큰과 그 Gist ID를 넣어요.</li></ol>토큰은 이 기기의 브라우저에만 저장되고, 사이트 코드나 Gist 안에는 들어가지 않아요.<br>새로 만드는 Gist는 <b>secret Gist</b>예요. 검색에는 나오지 않지만 <b>링크를 아는 사람은 볼 수 있어요</b>. Gist 주소를 다른 사람에게 알려 주지 마세요.</div></section>';
+    '<p style="font-size:.85rem">' + (syncBusy ? '⏳ 동기화 중…' : c.lastError ? '⚠️ ' + esc(c.lastError) : c.lastSync ? '✅ 마지막 동기화: ' + new Date(c.lastSync).toLocaleString('ko-KR') : '아직 동기화하지 않았어요') + (c.gistId ? ' · Gist 끝자리 <code>' + esc(gistTail(c.gistId)) + '</code>' : '') + (syncBackoffNote(c) ? '<br>' + esc(syncBackoffNote(c)) + ' <span class="muted">(아래 버튼으로는 지금 바로 다시 시도할 수 있어요)</span>' : '') + '</p>' +
+    '<div class="help"><b>설정 방법 (부모님과 함께)</b><ol><li>GitHub → Settings → Developer settings → Personal access tokens에서 <b>gist</b> 권한만 있는 토큰을 만들어요.</li><li>첫 기기: 토큰만 넣고 "저장하고 동기화" → Gist ID가 자동으로 채워져요.</li><li>둘째 기기: 같은 토큰과 그 Gist ID를 넣어요.</li></ol>동기화는 화면이 켜져 있는 동안 <b>2분마다</b> 자동으로 해요. 이 사이트를 <b>탭 여러 개</b>로 열어 두면 GitHub 요청 한도(403)에 걸릴 수 있으니 <b>탭은 하나만</b> 열어 두세요.<br>토큰은 이 기기의 브라우저에만 저장되고, 사이트 코드나 Gist 안에는 들어가지 않아요.<br>새로 만드는 Gist는 <b>secret Gist</b>예요. 검색에는 나오지 않지만 <b>링크를 아는 사람은 볼 수 있어요</b>. Gist 주소를 다른 사람에게 알려 주지 마세요.</div></section>';
 }
 function backupPanel() {
   return '<section class="panel"><h2>💾 백업</h2><div class="row"><button class="btn" data-act="backup-export">백업 파일 내려받기</button><label class="btn" style="cursor:pointer">백업 합치기<input type="file" id="importFile" accept="application/json,.json" hidden></label></div><p class="muted" style="font-size:.82rem">백업을 합칠 때도 두 기록이 필드별로 합쳐져요 (배운 한자·카드·응원은 모두 남아요).</p></section>';
@@ -4346,7 +4404,7 @@ var ACTS = {
     var t = ($('#ghToken').value || '').trim(), g = ($('#ghGist').value || '').trim();
     if (!t) { toast('토큰을 입력해 주세요'); return; }
     if (g && !/^[0-9a-f]{20,40}$/i.test(g)) { toast('Gist ID 모양이 이상해요 (영문/숫자 20~40자)'); return; }
-    var c = syncCfg(); c.token = t; c.gistId = g || ''; delete c.lastError; setSyncCfg(c); doSync(false);
+    var c = syncCfg(); c.token = t; c.gistId = g || ''; delete c.lastError; delete c.backoffUntil; delete c.failCount; setSyncCfg(c); doSync(false);   /* 설정을 고치면 백오프 초기화 후 수동 동기화 */
   },
   'sync-now': function () { doSync(false); },
   'sync-off': function () {

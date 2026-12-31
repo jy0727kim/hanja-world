@@ -1557,6 +1557,34 @@ section('37. 하루 사용시간 제한 — 20분 경계 · 연장 · 날짜 변
   const studied = HW.createDefaultData(); HW.setDeviceId('padb'); HW.learnChar(studied, 'hajun', HW.HANJA_ORDER[0], t0);
   const m4 = HW.mergeData(studied, lockedRemote);
   ok(HW.screenStatus(m4.profiles.hajun, t0).used === 1200 && m4.profiles.hajun.learned[HW.HANJA_ORDER[0]], '공부 기록 있는 패드 + 사용시간만 있는 패드 병합 → 둘 다 보존');
+  /* 벽시계: 시작하면 앱을 닫아도 실제 지난 시간 차감 */
+  const w = HW.createDefaultData(); HW.setDeviceId('pada');
+  ok(HW.startScreen(w, 'hajun', t0).started, '벽시계: 처음 열면 시작 시각 저장');
+  ok(!HW.startScreen(w, 'hajun', new Date(t0.getTime() + 60000)).started, '벽시계: 다시 열어도 시작 시각은 안 바뀜 (멈추지 않음)');
+  let wst = HW.screenStatus(w.profiles.hajun, new Date(t0.getTime() + 5 * 60000));
+  ok(wst.used === 300 && wst.left === 900 && wst.running, '벽시계: 5분 닫아 두면 5분 차감 (남은 15분)');
+  wst = HW.screenStatus(w.profiles.hajun, new Date(t0.getTime() + 25 * 60000));
+  ok(wst.over && wst.left === 0 && wst.used === 1200, '벽시계: 20분 넘게 닫아 두면 다시 열 때 잠김 (사용 표시는 한도까지)');
+  ok(HW.screenStatus(w.profiles.hagun, new Date(t0.getTime() + 25 * 60000)).left === 1200, '벽시계: 시작 안 한 형제는 그대로 20분');
+  const wExtAt = new Date(t0.getTime() + 2 * 3600000);
+  const wr = HW.extendScreen(w, 'hajun', 5, wExtAt);
+  ok(wr.ok && wr.status.left === 300 && !wr.status.over, '벽시계: 오래 지난 뒤 +5분 연장하면 지금부터 5분');
+  ok(HW.screenStatus(w.profiles.hajun, new Date(wExtAt.getTime() + 4 * 60000)).left === 60, '벽시계: 연장분도 닫아 두면 흘러감');
+  /* 예전 방식 누적만 있던 데이터: 남은 시간 보존한 채 벽시계로 전환 */
+  const leg = HW.createDefaultData(); leg.profiles.hajun.screen[day] = { u: { otherpad: 600 }, x: {} };
+  HW.startScreen(leg, 'hajun', t0);
+  ok(HW.screenStatus(leg.profiles.hajun, t0).left === 600, '벽시계 전환: 예전 누적 10분 → 남은 10분 보존');
+  ok(HW.screenStatus(leg.profiles.hajun, new Date(t0.getTime() + 10 * 60000)).over, '벽시계 전환: 그 뒤 10분 닫으면 잠김');
+  /* 병합: 먼저 시작한 쪽 / 연장한 쪽 시작 시각 유지 */
+  const wA = HW.createDefaultData(); HW.startScreen(wA, 'hajun', t0);
+  const wB = HW.createDefaultData(); HW.startScreen(wB, 'hajun', new Date(t0.getTime() + 5 * 60000));
+  ok(HW.screenStatus(HW.mergeData(wA, wB).profiles.hajun, new Date(t0.getTime() + 5 * 60000)).left === 900, '벽시계 병합: 먼저 시작한 패드 기준 (시간 되돌아가지 않음)');
+  const wC = JSON.parse(J(wA)); HW.extendScreen(wC, 'hajun', 5, wExtAt);
+  const wM = HW.mergeData(wA, wC);
+  ok(HW.screenStatus(wM.profiles.hajun, wExtAt).left === 300 && HW.screenStatus(wM.profiles.hajun, wExtAt).ext === 300, '벽시계 병합: 연장한 패드의 시작 시각·연장분 유지');
+  eq(J(HW.normalizeData(J(w)).profiles.hajun.screen), J(w.profiles.hajun.screen), '벽시계: JSON 왕복에도 시작 시각 유지');
+  const junkA = HW.normalizeData({ profiles: { hajun: { screen: { [day]: { u: {}, x: {}, a: 'x' } } } } });
+  ok(!junkA.profiles.hajun.screen[day].a, '벽시계: 잘못된 시작 시각은 정리');
   HW.setDeviceId('local');
 }
 
@@ -1604,7 +1632,7 @@ section('38. 하루 사용시간 화면 — 남은 시간 표시 · 5분/1분 �
   const W = ctx.HW;
   const app = () => els.app.innerHTML, saved = () => JSON.parse(store[KEY]);
   const scrOf = (pid, k) => { const e = saved().profiles[pid].screen[k || today] || { u: {}, x: {} }; return { used: Object.values(e.u).reduce((a, b) => a + b, 0), ext: Object.values(e.x).reduce((a, b) => a + b, 0) }; };
-  const liveUsed = (pid) => W.screenStatus(saved().profiles[pid], today).used;
+  const liveUsed = (pid) => W.screenStatus(saved().profiles[pid], new Date(T)).used;
   function click(act, arg) { const el = { dataset: { act, arg }, disabled: false }; (listeners.click || []).forEach(fn => fn({ target: { closest: () => el } })); }
   const tick = (intervals.find(t => t.ms === 1000) || {}).fn;
   ok(!!tick, '1초마다 사용시간 타이머 등록');
@@ -1622,24 +1650,24 @@ section('38. 하루 사용시간 화면 — 남은 시간 표시 · 5분/1분 �
     eq(toasts('5분 남았어요').length, 1, '5분 남았을 때 알림 1번');
     ok(toasts('5분 남았어요').every(e => e.className === 'toast soft'), '5분 알림은 부드러운 토스트');
     step(60000);
-    eq(els.timeVal.textContent, '4:55', '잠자기·시계 튐: 한 번에 최대 5초만 누적');
-    step(1000, 235);
+    eq(els.timeVal.textContent, '4:00', '벽시계: 1분 닫아 두면 실제 지난 1분 차감');
+    step(1000, 180);
     eq(els.timeVal.textContent, '1:00', '1분 남음');
     eq(toasts('1분 남았어요').length, 1, '1분 남았을 때 알림 1번');
     eq(toasts('5분 남았어요').length, 1, '5분 알림은 다시 뜨지 않음');
-    ok(scrOf('hajun').used >= 1200 - 70, '10초마다 이 기기에 저장 (' + scrOf('hajun').used + '초)');
-    eq(saved().profiles.hajun.screen[today].u.otherpad, 899, '다른 패드 칸은 그대로, 이 패드 칸(testpad)에 누적');
-    /* 화면이 숨겨지면 멈춤 */
-    visible(true); step(1000, 30); visible(false);
-    eq(els.timeVal.textContent, '1:00', '화면이 숨겨진 동안은 누적하지 않음');
+    ok(saved().profiles.hajun.screen[today].a > 0, '시작 시각이 저장됨 (벽시계)');
+    eq(saved().profiles.hajun.screen[today].u.otherpad, 899, '예전 누적 칸은 그대로 보존');
+    /* 화면이 숨겨져도 멈추지 않음 */
+    visible(true); T += 30000; visible(false);
+    eq(els.timeVal.textContent, '0:30', '벽시계: 화면 숨긴 30초도 차감');
     step(1000);
-    eq(els.timeVal.textContent, '0:59', '다시 보이면 이어서 누적');
+    eq(els.timeVal.textContent, '0:29', '다시 보이면 남은 시간 그대로 이어짐');
     click('nav', 'learn');
     step(1000, 59);
     ok(app().includes(LOCK) && els.timeVal.textContent === '끝' && /\bout\b/.test(els.timePill.className), '20분 끝 → 잠금 화면 + 헤더 "끝"');
-    eq(scrOf('hajun').used, 1200, '잠길 때 사용시간 저장 (정확히 1200초)');
+    eq(liveUsed('hajun'), 1200, '잠길 때 사용시간은 한도 1200초');
     step(1000, 10);
-    eq(scrOf('hajun').used, 1200, '잠긴 뒤에는 누적하지 않음');
+    eq(liveUsed('hajun'), 1200, '잠긴 뒤에도 사용 표시는 한도까지만');
     click('nav', 'learn'); ok(app().includes(LOCK) && !app().includes('오늘 미션'), '잠금 중 메뉴 이동해도 잠금 화면');
     click('nav', 'cards'); ok(app().includes(LOCK) && !app().includes('카드팩 상점'), '잠금 중 카드북도 막힘');
     click('quiz-start'); click('game-start', 'fishing'); click('pack', '1'); click('chest-open');
@@ -1651,9 +1679,9 @@ section('38. 하루 사용시간 화면 — 남은 시간 표시 · 5분/1분 �
     step(1000, 3);
     eq(els.timeVal.textContent, '19:57', '하건 시간으로 누적 (19:57)');
     click('profile', 'hajun');
-    eq(liveUsed('hagun'), 3, '프로필을 바꿀 때 하건 사용시간 저장 (3초)');
+    eq(liveUsed('hagun'), 3, '프로필을 바꿔도 하건 시작 시각 유지 (3초 경과)');
     ok(app().includes(LOCK), '하준으로 돌아오면 다시 잠금');
-    eq(scrOf('hajun').used, 1200, '하건이 쓴 시간은 하준에게 더해지지 않음');
+    eq(liveUsed('hajun'), 1200, '하건이 쓴 시간은 하준에게 더해지지 않음');
     /* 연장: 부모 확인 없이는 불가 */
     ok(app().includes('부모님 연장') && app().includes('data-act="time-ext" data-arg="5"') && app().includes('data-arg="10"') && app().includes('data-arg="20"'), '잠금 화면: 부모 연장 +5/+10/+20분');
     const a0 = gateAns(); ok(a0 > 0, '연장은 부모 확인 문제(계산)부터');
@@ -1675,19 +1703,19 @@ section('38. 하루 사용시간 화면 — 남은 시간 표시 · 5분/1분 �
     T += 61000; click('time-gate-new');
     ok(gateAns() > 0 && !app().includes('잠깐 쉬어요'), '1분 뒤 다시 연장 문제');
     /* 부모 보기: 누적 없음 + 아이별 사용시간 + 연장 */
-    const hj0 = scrOf('hajun').used, hg0 = liveUsed('hagun');
+    const hj0 = liveUsed('hajun'), hg0 = liveUsed('hagun');
     click('profile', 'parent');
     ok(els.timePill.hidden === true, '부모 화면에서는 남은 시간 표시 숨김');
     step(1000, 20);
-    ok(scrOf('hajun').used === hj0 && liveUsed('hagun') === hg0, '부모 잠금 화면에서는 누적하지 않음');
+    ok(liveUsed('hajun') === hj0 && liveUsed('hagun') === hg0 + 20, '부모 잠금 화면에서도 시작된 벽시계는 멈추지 않음');
     const pg = () => { const m = app().match(/<b>(\d+) × (\d+)(?: \+ (\d+))? = \?<\/b>/); return m ? Number(m[1]) * Number(m[2]) + Number(m[3] || 0) : null; };
     document.querySelector('#gateAns').value = String(pg()); click('parent-unlock');
     const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>';
-    ok(app().includes('오늘 사용시간') && app().includes(kv('사용', '25분')) && app().includes(kv('사용', '3초')), '부모 보기: 아이별 오늘 사용시간 (하준 25분 · 하건 3초)');
-    ok(app().includes(kv('남은 시간', '<span style="color:#b91c1c">끝 (잠김)</span>')) && app().includes(kv('남은 시간', '19분 57초')), '부모 보기: 아이별 남은 시간');
+    ok(app().includes('오늘 사용시간') && app().includes(kv('사용', '25분')) && app().includes(kv('사용', '6분 24초')), '부모 보기: 아이별 오늘 사용시간 (하준 25분 · 하건 6분 24초)');
+    ok(app().includes(kv('남은 시간', '<span style="color:#b91c1c">끝 (잠김)</span>')) && app().includes(kv('남은 시간', '13분 36초')), '부모 보기: 아이별 남은 시간');
     ok(app().includes(kv('오늘 연장', '5분')) && app().includes(kv('오늘 연장', '없음')) && app().includes('data-act="parent-ext" data-arg="hagun:10"'), '부모 보기: 연장분 + 아이별 연장 버튼');
     step(1000, 20);
-    ok(scrOf('hajun').used === hj0 && liveUsed('hagun') === hg0, '부모 보기에서는 누적하지 않음');
+    ok(liveUsed('hajun') === hj0 && liveUsed('hagun') === hg0 + 40, '부모 보기에서도 벽시계 계속 흐름');
     click('parent-ext', 'hagun:10');
     eq(scrOf('hagun').ext, 600, '부모 보기에서 하건 +10분 연장');
     /* PIN 이 있으면 잠금 화면 연장도 PIN */
@@ -1704,8 +1732,8 @@ section('38. 하루 사용시간 화면 — 남은 시간 표시 · 5분/1분 �
     visible(true); T = new Date('2026-12-30T00:00:01').getTime(); visible(false); tick();   /* 밤새 패드가 꺼져 있다가 다음 날 켬 */
     ok(!app().includes(LOCK) && els.timeVal.textContent === '20:00', '자정이 지나면 잠금 풀리고 새 날 20:00');
     step(1000, 10);
-    eq(scrOf('hajun', '2026-12-30').used, 10, '새 날 칸에 누적 (10초)');
-    eq(scrOf('hajun', today).used, 1200 + 300 + 600, '어제 기록(사용 2100초)은 그대로');
+    eq(W.screenStatus(saved().profiles.hajun, new Date(T)).used, 10, '새 날 벽시계 시작 (10초 경과)');
+    ok(saved().profiles.hajun.screen[today].a > 0 && scrOf('hajun', today).ext === 900, '어제 기록(시작 시각·연장 15분)은 그대로');
     const rec = els.recovery && els.recovery.hidden === false ? els.recoveryMsg.textContent : null;
     ok(!rec, '복구 화면이 뜨지 않음 (사용시간 흐름) ' + (rec || ''));
   }
@@ -1994,6 +2022,10 @@ const commonBaseTest = (function () {
     let n0 = log.length;
     pagehide(); hide(); show();
     return flush().then(() => {
+      ok(log.slice(0, n0).some(x => x.m === 'PATCH') && !log.slice(n0).some(x => x.m === 'PATCH'), '벽시계 시작 시각은 시작 동기화로 업로드, hidden flush 중복 PATCH 없음');
+      n0 = log.length; pagehide(); hide(); show();
+      return flush();
+    }).then(() => {
       ok(log.length === n0, '대기 중인 업로드가 없으면 hidden/pagehide flush 요청 안 함');
       change();
       const pd = pending();

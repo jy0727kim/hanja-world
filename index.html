@@ -1311,6 +1311,8 @@ function normalizeProfile(pid, src) {
   Object.keys(screen).filter(isDay).sort().slice(-SCREEN_KEEP).forEach(function (k) {
     var e = screen[k]; if (!e || typeof e !== 'object') return;
     p.screen[k] = { u: screenDevMap(e.u), x: screenDevMap(e.x) };
+    /* 벽시계 시작 시각(a): 그날(또는 연장으로 하루 전으로 밀린 경우) 범위 안의 숫자만 보존 */
+    if (typeof e.a === 'number' && isFinite(e.a) && e.a > 0 && Math.abs(e.a - new Date(k + 'T12:00:00').getTime()) <= 86400000) p.screen[k].a = Math.floor(e.a);
   });
   p.duo = { weeks: Array.isArray(duo.weeks) ? duo.weeks.filter(function (w, i, a) { return isDay(w) && a.indexOf(w) === i; }).sort().slice(-30) : [],
     tickets: nonNegInt(duo.tickets, ECON.duoTicketMax), used: nonNegInt(duo.used), wins: nonNegInt(duo.wins) };
@@ -1399,7 +1401,13 @@ function mergeProfile(pid, pa, pb) {
   o.inbox.sort(function (x, y) { return x.at - y.at; });
   o.cheerDays = unionDays(pa.cheerDays, pb.cheerDays);
   /* 하루 사용시간·연장: 같은 날은 기기별 최댓값 → 어느 패드에서 쓴 시간도 줄거나 사라지지 않음 */
-  mergeMap(o.screen, other.screen, function (x, y) { return { u: mergeMap(clone(x.u), y.u, maxOf), x: mergeMap(clone(x.x), y.x, maxOf) }; });
+  mergeMap(o.screen, other.screen, function (x, y) {
+    var r = { u: mergeMap(clone(x.u), y.u, maxOf), x: mergeMap(clone(x.x), y.x, maxOf) };
+    /* 시작 시각: 연장이 더 많은 쪽(연장 때 밀린 시작 시각)이 최신, 같으면 먼저 시작한 쪽 → 병합해도 시간이 되돌아가지 않음 */
+    var ex = sumVals(x.x), ey = sumVals(y.x), a = ex !== ey ? (ex > ey ? x.a : y.a) : (x.a && y.a ? Math.min(x.a, y.a) : (x.a || y.a));
+    if (a) r.a = a;
+    return r;
+  });
   mergeMap(o.art, other.art, function (x) { return x; });
   o.freezeDays = unionDays(pa.freezeDays, pb.freezeDays);
   mergeMap(o.chests, other.chests, function (x) { return x; });
@@ -2132,31 +2140,40 @@ function sendCheer(data, pid, msg, coins, from, now) {
 }
 function cheerCoinGivenToday(p, now) { return p.cheerDays.indexOf(dayKey(now)) >= 0;
 }
-/* 부모 잠금: PIN 이 없으면 아이가 풀기 어려운 계산 문제 (두 자리 × 한 자리 + 두 자리). hard = PIN 잊었을 때 */
-function parentGateProblem(rng, hard) {
-  rng = rng || Math.random;
-  function r(a, b) { return a + Math.floor(rng() * (b - a + 1)); }
-  if (hard) { var x = r(120, 480), y = r(13, 29); return { text: x + ' × ' + y, answer: x * y }; }
-  var a = r(13, 49), b = r(6, 9), c = r(11, 39);
-  return { text: a + ' × ' + b + ' + ' + c, answer: a * b + c };
-}
+/* 부모 잠금: PIN 전용. PIN·복구 코드는 원문이 아닌 해시만 저장 */
 function pinHash(pin) { return 'p' + hashStr('hanja-world-pin:' + String(pin)).toString(36); }
+/* PIN 잊음 복구 코드: 숫자 8자리 (PIN 을 정할 때 한 번만 보여 줌). 입력은 공백·하이픈을 무시 */
+function makeRecoveryCode(rng) {
+  rng = rng || Math.random;
+  var s = ''; for (var i = 0; i < 8; i++) s += String(Math.floor(rng() * 10) % 10);
+  return s;
+}
+function normRecoveryCode(s) { var d = String(s == null ? '' : s).replace(/[\s-]/g, ''); return /^\d{8}$/.test(d) ? d : ''; }
+function recoveryHash(code) { var d = normRecoveryCode(code); return d ? 'r' + hashStr('hanja-world-recovery:' + d).toString(36) : ''; }
 
 /* ---------- 하루 사용시간 제한 (아이별) ----------
  *  - 날짜는 dayKey 기준 → 자정이 지나면 새 날 칸에서 다시 20분
- *  - screen[날짜].u = 기기별 사용 초, .x = 기기별 연장 초. 코인 장부처럼 기기별 칸이라 두 패드에서 같은 날 써도
- *    병합(기기별 최댓값) 후 합계가 줄지 않고, 동기화되므로 패드를 바꿔도 오늘 쓴 시간이 따라감
- *  - 연장은 부모 확인을 통과한 화면에서만 호출 (+5/+10/+20분, 오늘만, 하루 합계 상한) */
+ *  - 벽시계 기준: 아이가 그날 처음 시작하면 시작 시각(a)을 저장하고, 앱을 닫거나 화면을 숨겨도
+ *    실제 지난 시간만큼 차감된다 (시작하면 멈추지 않음). 다시 열면 지난 만큼 줄어 있거나 잠겨 있음
+ *  - screen[날짜].u = 기기별 사용 초(예전 방식 누적·백업), .x = 기기별 연장 초, .a = 시작 시각(ms)
+ *    병합해도 줄지 않고, 동기화되므로 패드를 바꿔도 오늘 시작 시각이 따라감
+ *  - 연장은 부모 확인을 통과한 화면에서만 호출 (+5/+10/+20분, 오늘만, 하루 합계 상한).
+ *    이미 끝난 뒤 오래 지나 연장하면 연장분만큼 지금부터 다시 쓸 수 있게 시작 시각을 밀어 줌 */
 function screenDevMap(o) {
   var r = {}; if (!o || typeof o !== 'object' || Array.isArray(o)) return r;
   Object.keys(o).filter(function (k) { return DEVICE_RE.test(k); }).sort().slice(0, SCREEN_DEV_MAX).forEach(function (k) { r[k] = nonNegInt(o[k], SCREEN_DAY_SEC); });
   return r;
 }
 function sumVals(o) { return Object.keys(o || {}).reduce(function (s, k) { return s + (o[k] || 0); }, 0); }
+function screenNowMs(now) { return now && typeof now.getTime === 'function' ? now.getTime() : (typeof now === 'number' && isFinite(now) ? now : null); }
 function screenStatus(p, now) {
   var day = isDay(now) ? now : dayKey(now), e = (p.screen || {})[day] || { u: {}, x: {} };
-  var base = ECON.screenMin * 60, used = sumVals(e.u), ext = sumVals(e.x), limit = base + ext, left = Math.max(0, limit - used);
-  return { day: day, used: used, ext: ext, base: base, limit: limit, left: left, over: left <= 0 };
+  var base = ECON.screenMin * 60, accum = sumVals(e.u), ext = sumVals(e.x), limit = base + ext;
+  var ms = screenNowMs(now), elapsed = (e.a && ms != null) ? Math.floor((ms - e.a) / 1000) : 0;
+  /* 벽시계 경과는 한도까지만 사용으로 표시 (닫아 둔 몇 시간이 사용시간으로 부풀지 않게) */
+  var used = Math.max(accum, Math.min(Math.max(elapsed, 0), limit)), left = Math.max(0, limit - used);
+  return { day: day, used: used, ext: ext, base: base, limit: limit, left: left, over: left <= 0,
+    startedAt: e.a || 0, running: !!e.a, elapsed: Math.max(elapsed, 0) };
 }
 function screenEntry(p, day) {
   if (!p.screen[day]) {
@@ -2166,11 +2183,22 @@ function screenEntry(p, day) {
   }
   return p.screen[day];
 }
-/* 화면을 보고 있던 시간(초)을 오늘 칸(이 기기)에 더함. 한 번에 최대 10분까지만 (시계 튐 방지) */
+/* 오늘 사용 시작: 시작 시각을 한 번만 저장 (예전 방식으로 이미 쓴 시간이 있으면 그만큼 앞당겨 남은 시간 보존) */
+function startScreen(data, pid, now) {
+  var p = getProfile(data, pid); now = now || new Date();
+  var e = screenEntry(p, dayKey(now)), started = false;
+  if (!e.a) { e.a = now.getTime() - sumVals(e.u) * 1000; started = true; touch(data, p, now); }
+  return { started: started, status: screenStatus(p, now) };
+}
+/* 사용 초를 오늘 칸(이 기기)에 더함 (예전 방식 누적·테스트용). 시작 시각이 없으면 함께 잡음 */
 function addScreenTime(data, pid, sec, now) {
   var p = getProfile(data, pid); now = now || new Date();
   sec = nonNegInt(sec, 600);
-  if (sec) { var e = screenEntry(p, dayKey(now)); e.u[DEVICE_ID] = Math.min(SCREEN_DAY_SEC, (e.u[DEVICE_ID] || 0) + sec); }
+  if (sec) {
+    var e = screenEntry(p, dayKey(now));
+    if (!e.a) e.a = now.getTime() - sumVals(e.u) * 1000;
+    e.u[DEVICE_ID] = Math.min(SCREEN_DAY_SEC, (e.u[DEVICE_ID] || 0) + sec);
+  }
   return screenStatus(p, now);
 }
 function extendScreen(data, pid, minutes, now) {
@@ -2179,7 +2207,10 @@ function extendScreen(data, pid, minutes, now) {
   if (ECON.screenExtOptions.indexOf(m) < 0) return { ok: false, error: 'option' };
   var st = screenStatus(p, now);
   if (st.ext + m * 60 > ECON.screenExtMaxMin * 60) return { ok: false, error: 'max', status: st };
-  var e = screenEntry(p, st.day); e.x[DEVICE_ID] = (e.x[DEVICE_ID] || 0) + m * 60;
+  var e = screenEntry(p, st.day);
+  /* 끝난 뒤 시간이 한참 지났으면, 연장분은 지금부터 쓸 수 있게 시작 시각을 한도 경계로 밀어 줌 */
+  if (st.over) e.a = now.getTime() - st.limit * 1000;
+  e.x[DEVICE_ID] = (e.x[DEVICE_ID] || 0) + m * 60;
   touch(data, p, now);
   return { ok: true, minutes: m, status: screenStatus(p, now) };
 }
@@ -2816,8 +2847,9 @@ root.HW = {
   THEME_HERO_ART: THEME_HERO_ART, THEME_HERO_CARDS: THEME_HERO_CARDS, themeHeroCard: themeHeroCard, RARITY_RANK: RARITY_RANK,
   /* 부모 / 시즌 / 이벤트 / 의상 / 그림 카드 */
   parentSummary: parentSummary, sendCheer: sendCheer, readInbox: readInbox, cheerCoinGivenToday: cheerCoinGivenToday,
-  mergeProfile: mergeProfile, setDeviceId: setDeviceId, coinLogSum: coinLogSum, hashStr: hashStr, parentGateProblem: parentGateProblem, pinHash: pinHash,
-  SCREEN_KEEP: SCREEN_KEEP, screenStatus: screenStatus, addScreenTime: addScreenTime, extendScreen: extendScreen,
+  mergeProfile: mergeProfile, setDeviceId: setDeviceId, coinLogSum: coinLogSum, hashStr: hashStr, pinHash: pinHash,
+  makeRecoveryCode: makeRecoveryCode, normRecoveryCode: normRecoveryCode, recoveryHash: recoveryHash,
+  SCREEN_KEEP: SCREEN_KEEP, screenStatus: screenStatus, startScreen: startScreen, addScreenTime: addScreenTime, extendScreen: extendScreen,
   SEASONS: SEASONS, SEASON_CARDS: SEASON_CARDS, SPACE_CARDS: SPACE_CARDS, SPACE_SCENES: SPACE_SCENES, CARD_SETS: CARD_SETS, THEME_NAMES: THEME_NAMES,
   setCards: setCards, PACKS: PACKS, packOpen: packOpen, packPool: packPool, robeSVG: robeSVG, planetSVG: planetSVG, ALL_CARDS: ALL_CARDS, ALL_CARD_MAP: ALL_CARD_MAP, EVENTS: EVENTS, activeEvents: activeEvents,
   activeSeasons: activeSeasons, COSTUMES: COSTUMES, COSTUME_MAP: COSTUME_MAP, costumeOK: costumeOK, setCostume: setCostume,
@@ -2846,13 +2878,29 @@ var ROUTES = ['home', 'learn', 'arena', 'map', 'cards', 'settings'];
 var ui = { learnTab: 'mission', cardsTab: 'shop', binderOwner: 'hajun', binderRarity: 'all', binderSub: 'all', binderPage: 0,
   run: null, game: null, study: null, writeChar: null, pack: null, syncMsg: '', arenaTab: 'duel', listGrade: 'g8',
   strokeMode: false, cheerTo: 'hajun', cheerCoins: 0, awardWeek: 'auto' };
-var prefs = { sound: true, parentName: '엄마', parentPin: '' };
+var prefs = { sound: true, parentName: '엄마', parentPin: '', parentPinRecovery: '' };
 var DEVICE = 'hanjaWorld.device';
-/* 부모 잠금: 부모 보기에 들어갈 때마다 확인 (PIN 이 있으면 PIN, 없으면 계산 문제). 화면을 떠나면(앱 전환) 다시 잠김 */
-var parentUnlocked = false, gate = null, gateMode = 'math';
+/* 부모 잠금: 부모 보기에 들어갈 때마다 PIN 확인. PIN 이 없으면 먼저 'PIN 정하기'. 화면을 떠나면(앱 전환) 다시 잠김
+ *  gateMode: 'pin' (PIN 넣기) · 'setup' (PIN 이 없을 때 정하기) · 'forgot' (복구 코드로 PIN 지우기)
+ *  틀린 PIN·복구 코드 3번 → 1분 쉬기 (연장 잠금과 같은 수준) */
+var parentUnlocked = false, gateMode = 'pin', pGate = { fails: 0, blockUntil: 0 };
+var freshRecovery = '';   /* 방금 만든 복구 코드 (메모리에만, 부모 보기 PIN 패널에 한 번 표시 → '적어 두었어요'로 닫음) */
 function isParent() { return current === 'parent'; }
-function newGate(mode) { gateMode = mode || (prefs.parentPin ? 'pin' : 'math'); gate = gateMode === 'pin' ? null : HW.parentGateProblem(Math.random, gateMode === 'forgot'); }
-function lockParent() { parentUnlocked = false; gate = null; }
+function setGate(mode) { gateMode = !prefs.parentPin ? 'setup' : mode === 'forgot' ? 'forgot' : 'pin'; }
+function lockParent() { parentUnlocked = false; setGate('pin'); }
+function randomRecoveryCode() {
+  var rng = Math.random;
+  try { var c = (typeof crypto !== 'undefined' && crypto.getRandomValues) ? crypto : null;
+    if (c) rng = function () { return c.getRandomValues(new Uint32Array(1))[0] / 4294967296; }; } catch (e) {}
+  return HW.makeRecoveryCode(rng);
+}
+/* PIN 저장 (신규·변경 공통): 새 복구 코드도 함께 만들어 해시만 저장하고, 원문은 한 번만 보여 줌 */
+function storeParentPin(pin) {
+  var code = randomRecoveryCode();
+  prefs.parentPin = HW.pinHash(pin); prefs.parentPinRecovery = HW.recoveryHash(code); savePrefs();
+  freshRecovery = code;
+}
+function fmtRecovery(c) { return c.slice(0, 4) + '-' + c.slice(4); }
 function savePrefs() { lsSet(PREFS, JSON.stringify(prefs)); }
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
 /* 얼굴이 나오는 모든 곳(프로필 고르기·형제 대결 보드·지도 '나'·시상식·부모 보기 등)은 얼굴 그림 아바타 */
@@ -2870,6 +2918,7 @@ function load() {
     var p = JSON.parse(lsGet(PREFS) || '{}'); if (typeof p.sound === 'boolean') prefs.sound = p.sound;
     if (p.parentName === '엄마' || p.parentName === '아빠') prefs.parentName = p.parentName;
     if (typeof p.parentPin === 'string' && /^p[0-9a-z]{1,10}$/.test(p.parentPin)) prefs.parentPin = p.parentPin;
+    if (prefs.parentPin && typeof p.parentPinRecovery === 'string' && /^r[0-9a-z]{1,10}$/.test(p.parentPinRecovery)) prefs.parentPinRecovery = p.parentPinRecovery;
   } catch (e) {}
   /* 코인 장부용 기기 ID (기기마다 한 번 만들어 저장) */
   var dev = lsGet(DEVICE);
@@ -2884,10 +2933,10 @@ function P() { return data.profiles[current]; }
 function now() { return new Date(); }
 
 /* ---------- 하루 사용시간 ----------
- * 아이 프로필이 선택되어 있고, 화면이 보이고(visible), 시간이 남아 있을 때만 1초마다 누적.
- * 부모 보기·부모 잠금·프로필 고르기 화면, 숨겨진 탭에서는 누적하지 않음. 시간이 끝나면 잠금 화면 */
-var SCREEN_TICK_MS = 1000, SCREEN_SAVE_SEC = 10, SCREEN_MAX_STEP_MS = 5000;
-var scr = { last: 0, carry: 0, unsaved: 0, warned: {}, lockShown: false, fails: 0, blockUntil: 0 };
+ * 벽시계 기준: 아이 프로필로 처음 열면 시작 시각을 저장하고, 앱을 닫거나 화면을 숨겨도
+ * 실제 지난 시간만큼 차감된다 (시작하면 멈추지 않음). 시간이 끝나면 잠금 화면 */
+var SCREEN_TICK_MS = 1000;
+var scr = { unsaved: 0, warned: {}, lockShown: false, fails: 0, blockUntil: 0 };
 var extGate = null;   /* 연장용 부모 확인 문제 (PIN 이 없을 때) */
 function kidActive() { return HW.PROFILE_IDS.indexOf(current) >= 0; }
 function screenOf(pid) { return HW.screenStatus(data.profiles[pid], now()); }
@@ -2895,14 +2944,13 @@ function timeUp() { return kidActive() && screenOf(current).over; }
 function mmss(sec) { return Math.floor(sec / 60) + ':' + pad2(sec % 60); }
 function minSec(sec) { var m = Math.floor(sec / 60), s = sec % 60; return (m ? m + '분' : '') + (s || !m ? (m ? ' ' : '') + s + '초' : ''); }
 function leftMin(sec) { return Math.ceil(sec / 60); }
-/* 지금까지 흐른 시간을 현재 아이에게 더함 (프로필을 바꾸기 전에도 호출 → 바뀐 아이 시간으로 따로 누적) */
+/* 현재 아이의 오늘 사용을 시작 (이미 시작했으면 그대로). 시작 시각은 바로 저장·동기화 예약 */
 function creditScreen() {
-  var t = Date.now(), dt = scr.last ? t - scr.last : 0; scr.last = t;
   var rec = $('#recovery');
-  if (!kidActive() || document.hidden || (rec && !rec.hidden) || screenOf(current).over) { scr.carry = 0; return; }
-  scr.carry += Math.min(Math.max(dt, 0), SCREEN_MAX_STEP_MS);   /* 잠들었다 깨는 등 시계가 튀면 최대 5초만 */
-  var sec = Math.floor(scr.carry / 1000);
-  if (sec > 0) { scr.carry -= sec * 1000; HW.addScreenTime(data, current, sec, now()); scr.unsaved += sec; }
+  if (!kidActive() || document.hidden || (rec && !rec.hidden)) return;
+  if (screenOf(current).running) return;
+  HW.startScreen(data, current, now());
+  scr.unsaved = 1; flushScreen(true);
 }
 function flushScreen(upload) {
   if (!scr.unsaved) return;
@@ -2940,7 +2988,6 @@ function screenTick() {
     flushScreen(true);
     if (!scr.lockShown || ui.run || ui.game || ui.study || ui.pack) enterTimeLock();
   } else {
-    if (scr.unsaved >= SCREEN_SAVE_SEC) flushScreen(false);   /* 10초마다 이 기기에 저장 (업로드는 2분 자동 동기화가 함께 올림) */
     if (scr.lockShown) render();   /* 자정이 지났거나 다른 기기에서 연장됨 → 잠금 해제 */
   }
   updateTimePill();
@@ -2953,22 +3000,23 @@ function viewTimeUp() {
       : '<button class="btn green" data-act="profile" data-arg="' + pid + '">' + nm + '(으)로 바꾸기 · 남은 ' + leftMin(s.left) + '분</button>';
   }).join('');
   var pin = !!prefs.parentPin, blocked = scr.blockUntil > Date.now();
-  if (!pin && !extGate) extGate = HW.parentGateProblem(Math.random, false);
-  var ask = blocked ? '<p class="muted">여러 번 틀려서 잠깐 쉬어요. 1분 뒤에 다시 해 주세요.</p>'
-    : pin ? '<div class="field"><label for="extAns">부모님 PIN (숫자 4~6자리)</label><input id="extAns" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>'
-    : '<p style="margin:4px 0">부모님 확인 문제: <b class="hanja" style="font-size:1.3rem">' + extGate.text + ' = ?</b></p>' +
-      '<div class="field"><label for="extAns">답</label><input id="extAns" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"></div>';
-  var opts = HW.ECON.screenExtOptions.map(function (m) { return '<button class="btn" data-act="time-ext" data-arg="' + m + '"' + (blocked ? ' disabled' : '') + '>+' + m + '분</button>'; }).join('');
+  /* 연장은 부모 PIN 으로만. PIN 이 없으면 연장 대신 'PIN 먼저 정하기' 안내 + 부모 보기로 가는 길 */
+  var ask = !pin ? '<p class="no-pin" style="margin:4px 0;font-weight:800">아직 부모 PIN이 없어서 연장할 수 없어요.</p>' +
+      '<p class="muted" style="margin:4px 0">부모님이 먼저 부모 보기에서 PIN을 정해 주세요. PIN을 정한 뒤 이 화면에서 PIN으로 연장하거나, 부모 보기에서 바로 연장할 수 있어요.</p>'
+    : blocked ? '<p class="muted">여러 번 틀려서 잠깐 쉬어요. 1분 뒤에 다시 해 주세요.</p>'
+    : '<div class="field"><label for="extAns">부모님 PIN (숫자 4~6자리)</label><input id="extAns" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>';
+  var opts = !pin ? '<button class="btn primary" data-act="profile" data-arg="parent">👪 부모 보기로 가서 PIN 정하기</button>'
+    : HW.ECON.screenExtOptions.map(function (m) { return '<button class="btn" data-act="time-ext" data-arg="' + m + '"' + (blocked ? ' disabled' : '') + '>+' + m + '분</button>'; }).join('');
   return '<section class="panel timeup"><div class="big">🌙</div><h2 style="justify-content:center">' + name + ', 오늘 한자 시간 끝!</h2>' +
     '<p>오늘 ' + minSec(st.used) + ' 동안 열심히 했어요. 눈과 몸을 쉬고, 내일 또 만나요! 👋</p>' +
-    '<p class="muted" style="font-size:.85rem">하루 ' + HW.ECON.screenMin + '분' + (st.ext ? ' + 연장 ' + Math.round(st.ext / 60) + '분' : '') + ' · 자정이 지나면 다시 ' + HW.ECON.screenMin + '분이 생겨요.</p>' +
+    '<p class="muted" style="font-size:.85rem">하루 ' + HW.ECON.screenMin + '분' + (st.ext ? ' + 연장 ' + Math.round(st.ext / 60) + '분' : '') + ' · 시작하면 앱을 닫아도 시간이 흘러요 · 자정이 지나면 다시 ' + HW.ECON.screenMin + '분이 생겨요.</p>' +
     (sibs ? '<div class="row" style="justify-content:center">' + sibs + '</div>' : '') +
     '<div class="ext"><h3 style="margin:0 0 6px">👪 부모님 연장 <span class="muted" style="font-size:.8rem">(오늘만)</span></h3>' + ask +
-    '<div class="row">' + opts + (!pin && !blocked ? '<button class="btn small" data-act="time-gate-new">다른 문제</button>' : '') + '</div>' +
-    '<p class="muted" style="font-size:.78rem;margin:6px 0 0">부모님이 확인한 뒤 연장 시간을 눌러 주세요. 하루 최대 ' + HW.ECON.screenExtMaxMin + '분까지 연장할 수 있어요.</p></div></section>';
+    '<div class="row">' + opts + '</div>' +
+    '<p class="muted" style="font-size:.78rem;margin:6px 0 0">부모님이 PIN을 넣은 뒤 연장 시간을 눌러 주세요. 하루 최대 ' + HW.ECON.screenExtMaxMin + '분까지 연장할 수 있어요.</p></div></section>';
 }
 /* 잠금 화면에서도 누를 수 있는 동작 (그 밖의 학습·게임·상점 동작은 무시) */
-var TIME_LOCK_ACTS = ['profile', 'pick-profile', 'pick-parent', 'time-ext', 'time-gate-new', 'nav', 'modal-close', 'pack-close', 'recovery-retry', 'recovery-reload'];
+var TIME_LOCK_ACTS = ['profile', 'pick-profile', 'pick-parent', 'time-ext', 'nav', 'modal-close', 'pack-close', 'recovery-retry', 'recovery-reload'];
 
 /* ---------- 소리 ---------- */
 var actx = null;
@@ -4348,6 +4396,7 @@ function render() {
     if (!current) { renderHeader(); app.innerHTML = ''; pickProfile(); return; }
     if (isParent()) { renderHeader(); pad = null; if (!parentUnlocked) { overlayRoot.innerHTML = ''; app.innerHTML = viewParentLock(); return; } app.innerHTML = route === 'settings' ? viewParentSettings() : viewParent(); return; }
     HW.rollDaily(P(), now());
+    creditScreen();   /* 아이 화면을 처음 열면 벽시계 시작 (닫아도 멈추지 않음) */
     renderHeader();
     /* 오늘 사용시간이 끝난 아이: 잠금 화면만 (학습·게임·상점 진행 불가) */
     if (timeUp()) { scr.lockShown = true; pad = null; overlayRoot.innerHTML = ''; app.innerHTML = viewTimeUp(); return; }
@@ -4381,14 +4430,14 @@ var ACTS = {
   'profile': function (a) {
     if (a === current) return;
     if (a !== 'parent' && HW.PROFILE_IDS.indexOf(a) < 0) return;
-    creditScreen(); flushScreen(true); scr.carry = 0;   /* 지금까지 시간은 바꾸기 전 아이에게, 이후는 바뀐 아이에게 */
+    creditScreen(); flushScreen(true);
     leaveActivity();
     current = a; lsSet(CUR, a); ui.writeChar = null; ui.study = null; ui.binderPage = 0; overlayRoot.innerHTML = '';
     lockParent();
     if (a !== 'parent') ui.binderOwner = a;
     toast(a === 'parent' ? '부모 확인 후 부모 보기가 열려요' : HW.PROFILE_META[a].name + '(으)로 바꿨어요'); window.scrollTo(0, 0); render();
   },
-  'pick-profile': function (a) { if (HW.PROFILE_IDS.indexOf(a) < 0) return; creditScreen(); scr.carry = 0; current = a; lsSet(CUR, a); ui.binderOwner = a; overlayRoot.innerHTML = ''; render(); },
+  'pick-profile': function (a) { if (HW.PROFILE_IDS.indexOf(a) < 0) return; creditScreen(); current = a; lsSet(CUR, a); ui.binderOwner = a; overlayRoot.innerHTML = ''; render(); },
   'pick-parent': function (a) { creditScreen(); flushScreen(true); prefs.parentName = a === '아빠' ? '아빠' : '엄마'; lsSet(PREFS, JSON.stringify(prefs)); current = 'parent'; lsSet(CUR, 'parent'); lockParent(); overlayRoot.innerHTML = ''; render(); },
   'parent-unlock': function () {
     var el = $('#gateAns'), v = el ? String(el.value || '').trim() : '';
@@ -4427,7 +4476,7 @@ var ACTS = {
     var r = HW.extendScreen(data, current, Number(a), now());
     if (!r.ok) { toast(r.error === 'max' ? '오늘은 더 연장할 수 없어요 (하루 최대 ' + HW.ECON.screenExtMaxMin + '분)' : '연장 시간을 다시 골라 주세요'); render(); return; }
     save(); toast('⏳ ' + HW.PROFILE_META[current].name + ' 오늘 ' + r.minutes + '분 연장! 남은 시간 ' + leftMin(r.status.left) + '분', true);
-    scr.last = Date.now(); scr.carry = 0; render();
+    render();
   },
   'time-gate-new': function () { extGate = null; render(); },
   /* 부모 보기(잠금 해제 상태)에서 아이별 연장 */
@@ -4705,8 +4754,8 @@ window.addEventListener('unhandledrejection', function (e) { try { console.error
 window.addEventListener('hashchange', function () { var r = location.hash.slice(1); if (r && r !== route) go(r); });
 window.addEventListener('storage', function (e) { if (e.key === KEY) { data = HW.normalizeData(e.newValue); render(); } });
 document.addEventListener('visibilitychange', function () {
-  if (document.hidden) { scr.last = 0; scr.carry = 0; flushScreen(true); flushSync(); if (isParent() && parentUnlocked) { lockParent(); render(); } return; }   /* 숨겨진 동안은 사용시간 멈춤 · 사용시간 저장 뒤 남은 동기화 flush */
-  scr.last = Date.now(); scr.carry = 0;
+  if (document.hidden) { flushScreen(true); flushSync(); if (isParent() && parentUnlocked) { lockParent(); render(); } return; }   /* 숨겨져도 사용시간은 벽시계로 계속 흐름 · 시작 시각 동기화 flush */
+  screenTick(); render();   /* 닫아 둔 동안 지난 시간만큼 차감된 남은 시간·잠금을 바로 반영 */
   autoSync(); });
 window.addEventListener('pagehide', flushSync);   /* 탭 닫힘·페이지 이동 (hidden에서 이미 보냈으면 타이머가 비어 있어 중복 없음) */
 window.addEventListener('focus', autoSync);

@@ -1449,11 +1449,19 @@ section('34. 부모 응원 코인 하루 1회 · 부모 보기 연속일수 · �
   p.freezes = 2; sum = HW.parentSummary(s, 'hajun', D('2026-12-13'));
   eq(sum.streak, HW.streakInfo(p, D('2026-12-13')).streak, '보호권으로 이어지는 연속도 화면과 같은 값');
 
-  /* 잠금 문제 */
-  const rng = HW.mulberry32(5);
-  for (let i = 0; i < 30; i++) { const g = HW.parentGateProblem(rng); const m = g.text.match(/^(\d+) × (\d+) \+ (\d+)$/); ok(m && Number(m[1]) * Number(m[2]) + Number(m[3]) === g.answer && g.answer >= 89, '잠금 문제 답 정확 #' + i); }
-  const hg = HW.parentGateProblem(rng, true); ok(/^\d+ × \d+$/.test(hg.text) && hg.answer > 1000, 'PIN 잊음용 어려운 문제');
+  /* 부모 잠금: PIN 전용 (계산 문제 없음) + 복구 코드 */
+  ok(typeof HW.parentGateProblem === 'undefined', '계산 문제 함수(parentGateProblem) 제거됨');
+  ok(!CODE.includes('계산 문제') && !/parentGateProblem|extGate|newGate|time-gate-new|parent-gate-new|pin-clear/.test(CODE), '앱 어디에도 계산 문제 문구·코드·PIN 끄기 없음');
   ok(HW.pinHash('1234') === HW.pinHash('1234') && HW.pinHash('1234') !== HW.pinHash('1235') && !HW.pinHash('1234').includes('1234'), 'PIN 해시');
+  ok(/^p[0-9a-z]{1,10}$/.test(HW.pinHash('123456')), 'PIN 해시 형식은 기존 prefs 검증 정규식과 같음');
+  const rng = HW.mulberry32(5), codes = new Set();
+  for (let i = 0; i < 30; i++) { const c = HW.makeRecoveryCode(rng); codes.add(c); ok(/^\d{8}$/.test(c), '복구 코드 숫자 8자리 #' + i); }
+  ok(codes.size >= 29, '복구 코드는 매번 다름');
+  const rc = HW.makeRecoveryCode(rng), rh = HW.recoveryHash(rc);
+  ok(/^r[0-9a-z]{1,10}$/.test(rh) && !rh.includes(rc), '복구 코드 해시 (원문 아님)');
+  ok(HW.recoveryHash(rc.slice(0, 4) + '-' + rc.slice(4)) === rh && HW.recoveryHash(' ' + rc + ' ') === rh, '복구 코드: 하이픈·공백 무시');
+  ok(HW.recoveryHash('1234567') === '' && HW.recoveryHash('abcdefgh') === '' && HW.recoveryHash('') === '', '복구 코드: 8자리 숫자가 아니면 빈 값');
+  ok(HW.recoveryHash('12345678') !== HW.pinHash('12345678'), '복구 코드 해시와 PIN 해시는 구분됨');
 }
 
 section('35. 퀴즈: 아직 안 배운 한자는 낱말·예문에 나오지 않음');
@@ -1640,7 +1648,7 @@ section('38. 하루 사용시간 화면 — 남은 시간 표시 · 5분/1분 �
   const toasts = (s) => made.filter(e => String(e.textContent).includes(s));
   const visible = (hidden) => { document.hidden = hidden; (listeners.visibilitychange || []).forEach(f => f()); };
   const LOCK = '오늘 한자 시간 끝';
-  const gateAns = () => { const m = app().match(/<b class="hanja"[^>]*>(\d+) × (\d+) \+ (\d+) = \?<\/b>/); return m ? Number(m[1]) * Number(m[2]) + Number(m[3]) : null; };
+  const noMath = () => !/\d+ × \d+[^<]*= \?/.test(app()) && !app().includes('계산') && !app().includes('확인 문제') && !app().includes('다른 문제');
   if (tick) {
     ok(els.timePill.hidden === false && els.timeVal.textContent === '5:01', '헤더에 남은 시간 표시 (5:01) ' + els.timeVal.textContent);
     ok(app().includes('형제 대결 보드') && !app().includes(LOCK), '시간이 남아 있으면 홈 정상');
@@ -1682,34 +1690,44 @@ section('38. 하루 사용시간 화면 — 남은 시간 표시 · 5분/1분 �
     eq(liveUsed('hagun'), 3, '프로필을 바꿔도 하건 시작 시각 유지 (3초 경과)');
     ok(app().includes(LOCK), '하준으로 돌아오면 다시 잠금');
     eq(liveUsed('hajun'), 1200, '하건이 쓴 시간은 하준에게 더해지지 않음');
-    /* 연장: 부모 확인 없이는 불가 */
-    ok(app().includes('부모님 연장') && app().includes('data-act="time-ext" data-arg="5"') && app().includes('data-arg="10"') && app().includes('data-arg="20"'), '잠금 화면: 부모 연장 +5/+10/+20분');
-    const a0 = gateAns(); ok(a0 > 0, '연장은 부모 확인 문제(계산)부터');
+    /* 연장: PIN 이 없으면 연장 불가 (계산 문제 없음) → 부모 보기로 가는 길 */
+    ok(app().includes('부모님 연장') && app().includes('아직 부모 PIN이 없어서 연장할 수 없어요') && app().includes('부모 보기에서 PIN을 정해 주세요'), 'PIN 없음: 연장 대신 PIN 먼저 정하라는 안내');
+    ok(!app().includes('data-act="time-ext"') && !app().includes('id="extAns"') && noMath(), 'PIN 없음: 연장 버튼·입력·계산 문제 없음');
+    ok(app().includes('data-act="profile" data-arg="parent"'), 'PIN 없음: 부모 보기로 가는 버튼');
+    click('time-ext', '5'); document.querySelector('#extAns').value = '1234'; click('time-ext', '5');
+    ok(scrOf('hajun').ext === 0 && app().includes(LOCK), 'PIN 없음: 연장 동작을 보내도 연장 안 됨');
+    /* 부모 보기로 가서 PIN 정하기 → 바로 열림 */
+    click('profile', 'parent');
+    ok(app().includes('부모 PIN 정하기') && app().includes('id="setupPin"') && app().includes('id="setupPin2"') && !app().includes('오늘 사용시간') && noMath(), 'PIN 없음: 부모 보기 첫 진입 = PIN 정하기 화면');
+    document.querySelector('#setupPin').value = '1357'; document.querySelector('#setupPin2').value = '1357'; click('parent-pin-setup');
+    ok(app().includes('오늘 사용시간') && app().includes('PIN 복구 코드'), 'PIN 정하면 바로 부모 보기 열림 + 복구 코드 표시');
+    click('profile', 'hajun');
+    ok(app().includes(LOCK) && app().includes('부모님 PIN') && app().includes('data-act="time-ext" data-arg="5"') && app().includes('data-arg="10"') && app().includes('data-arg="20"') && noMath(), '잠금 화면: PIN 입력 + 연장 +5/+10/+20분 (계산 문제 없음)');
     click('time-ext', '5');
-    eq(scrOf('hajun').ext, 0, '답 없이 연장 버튼 → 연장 안 됨');
-    document.querySelector('#extAns').value = String(a0 + 1); click('time-ext', '5');
-    ok(scrOf('hajun').ext === 0 && app().includes(LOCK), '틀린 답 → 연장 안 됨 · 계속 잠김');
-    const a1 = gateAns(); document.querySelector('#extAns').value = String(a1); click('time-ext', '7');
+    eq(scrOf('hajun').ext, 0, 'PIN 없이 연장 버튼 → 연장 안 됨');
+    document.querySelector('#extAns').value = '1358'; click('time-ext', '5');
+    ok(scrOf('hajun').ext === 0 && app().includes(LOCK), '틀린 PIN → 연장 안 됨 · 계속 잠김');
+    document.querySelector('#extAns').value = '1357'; click('time-ext', '7');
     eq(scrOf('hajun').ext, 0, '선택지에 없는 연장(+7분) 거부');
-    const a2 = gateAns(); document.querySelector('#extAns').value = String(a2); click('time-ext', '5');
-    ok(scrOf('hajun').ext === 300 && !app().includes(LOCK) && els.timeVal.textContent === '5:00', '맞는 답 + 5분 → 연장, 잠금 풀림 (5:00)');
+    document.querySelector('#extAns').value = '1357'; click('time-ext', '5');
+    ok(scrOf('hajun').ext === 300 && !app().includes(LOCK) && els.timeVal.textContent === '5:00', '맞는 PIN + 5분 → 연장, 잠금 풀림 (5:00)');
     /* 연장분 다 쓰면 다시 잠김 → 3번 틀리면 잠깐 막힘 */
     tick(); step(1000, 300);
     ok(app().includes(LOCK), '연장분을 다 쓰면 다시 잠김');
-    for (let i = 0; i < 3; i++) { document.querySelector('#extAns').value = '1'; click('time-ext', '20'); }
-    ok(app().includes('잠깐 쉬어요') && /data-act="time-ext" data-arg="20" disabled/.test(app()), '연장 답을 3번 틀리면 1분 동안 막힘');
-    document.querySelector('#extAns').value = String(gateAns() || 0); click('time-ext', '20');
-    eq(scrOf('hajun').ext, 300, '막힌 동안에는 연장 불가');
-    T += 61000; click('time-gate-new');
-    ok(gateAns() > 0 && !app().includes('잠깐 쉬어요'), '1분 뒤 다시 연장 문제');
+    for (let i = 0; i < 3; i++) { document.querySelector('#extAns').value = '1111'; click('time-ext', '20'); }
+    ok(app().includes('잠깐 쉬어요') && /data-act="time-ext" data-arg="20" disabled/.test(app()), '연장 PIN을 3번 틀리면 1분 동안 막힘');
+    document.querySelector('#extAns').value = '1357'; click('time-ext', '20');
+    eq(scrOf('hajun').ext, 300, '막힌 동안에는 맞는 PIN도 연장 불가');
+    T += 61000; tick();
+    ok(app().includes('id="extAns"') && !app().includes('잠깐 쉬어요') && app().includes(LOCK), '1분 뒤 저절로 PIN 입력칸 다시 표시');
     /* 부모 보기: 누적 없음 + 아이별 사용시간 + 연장 */
     const hj0 = liveUsed('hajun'), hg0 = liveUsed('hagun');
     click('profile', 'parent');
     ok(els.timePill.hidden === true, '부모 화면에서는 남은 시간 표시 숨김');
     step(1000, 20);
     ok(liveUsed('hajun') === hj0 && liveUsed('hagun') === hg0 + 20, '부모 잠금 화면에서도 시작된 벽시계는 멈추지 않음');
-    const pg = () => { const m = app().match(/<b>(\d+) × (\d+)(?: \+ (\d+))? = \?<\/b>/); return m ? Number(m[1]) * Number(m[2]) + Number(m[3] || 0) : null; };
-    document.querySelector('#gateAns').value = String(pg()); click('parent-unlock');
+    ok(app().includes('부모 보기 잠금') && app().includes('id="gateAns"') && noMath(), 'PIN 있음: 부모 보기는 PIN 입력으로');
+    document.querySelector('#gateAns').value = '1357'; click('parent-unlock');
     const kv = (k, v) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>';
     ok(app().includes('오늘 사용시간') && app().includes(kv('사용', '25분')) && app().includes(kv('사용', '6분 24초')), '부모 보기: 아이별 오늘 사용시간 (하준 25분 · 하건 6분 24초)');
     ok(app().includes(kv('남은 시간', '<span style="color:#b91c1c">끝 (잠김)</span>')) && app().includes(kv('남은 시간', '13분 36초')), '부모 보기: 아이별 남은 시간');
@@ -1718,10 +1736,9 @@ section('38. 하루 사용시간 화면 — 남은 시간 표시 · 5분/1분 �
     ok(liveUsed('hajun') === hj0 && liveUsed('hagun') === hg0 + 40, '부모 보기에서도 벽시계 계속 흐름');
     click('parent-ext', 'hagun:10');
     eq(scrOf('hagun').ext, 600, '부모 보기에서 하건 +10분 연장');
-    /* PIN 이 있으면 잠금 화면 연장도 PIN */
-    document.querySelector('#pinNew').value = '1357'; document.querySelector('#pinNew2').value = '1357'; click('pin-set');
+    /* 잠금 화면 연장도 PIN 으로 */
     click('profile', 'hajun');
-    ok(app().includes(LOCK) && app().includes('부모님 PIN') && gateAns() === null, 'PIN 설정 후: 연장은 PIN으로');
+    ok(app().includes(LOCK) && app().includes('부모님 PIN') && noMath(), 'PIN 설정 후: 연장은 PIN으로');
     document.querySelector('#extAns').value = '2468'; click('time-ext', '10');
     eq(scrOf('hajun').ext, 300, '틀린 PIN → 연장 안 됨');
     document.querySelector('#extAns').value = '1357'; click('time-ext', '10');
@@ -1736,6 +1753,85 @@ section('38. 하루 사용시간 화면 — 남은 시간 표시 · 5분/1분 �
     ok(saved().profiles.hajun.screen[today].a > 0 && scrOf('hajun', today).ext === 900, '어제 기록(시작 시각·연장 15분)은 그대로');
     const rec = els.recovery && els.recovery.hidden === false ? els.recoveryMsg.textContent : null;
     ok(!rec, '복구 화면이 뜨지 않음 (사용시간 흐름) ' + (rec || ''));
+  }
+}
+
+section('40. 부모 PIN 전용 — 기존 PIN 기기 유지 · 복구 코드 없을 때 안내 · 틀린 PIN 3번 1분 쉬기');
+{
+  const els = {}, listeners = {}, intervals = [], made = [];
+  const mkEl = (id) => ({ id, innerHTML: '', textContent: '', hidden: id === 'recovery', className: '', value: '', dataset: {}, style: {}, disabled: false, title: '',
+    classList: { toggle() {}, add() {}, remove() {} }, appendChild() {}, remove() {}, addEventListener() {},
+    querySelector() { return null; }, querySelectorAll() { return []; }, getContext() { return null; }, clientWidth: 320 });
+  let T = new Date('2026-12-29T16:00:00').getTime();
+  const RealDate = Date;
+  class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(T); } static now() { return T; } }
+  const KEY = 'hanjaWorld.v1', legacyPin = HW.pinHash('4321');
+  /* 기존 기기: PIN 해시만 있고 복구 코드 없음 (+ 이상한 복구 값은 무시돼야 함) */
+  const store = { 'hanjaWorld.current': 'parent', 'hanjaWorld.device': 'legacypad', [KEY]: J(HW.createDefaultData()),
+    'hanjaWorld.prefs': J({ sound: true, parentName: '아빠', parentPin: legacyPin, parentPinRecovery: 'NOT-VALID' }) };
+  const document = {
+    querySelector(sel) { if (sel[0] === '#') { const id = sel.slice(1); return els[id] || (els[id] = mkEl(id)); } return null; },
+    querySelectorAll() { return []; },
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    createElement() { const e = mkEl('tmp'); made.push(e); return e; },
+    documentElement: {}, hidden: false, body: { appendChild() {} }
+  };
+  const ctx = {
+    document, console: { log() {}, error() {} }, setTimeout() { return 0; }, clearTimeout() {}, Date: FakeDate, Math, JSON, Promise,
+    setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval() {},
+    localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
+    location: { hash: '', reload() {} }, history: { replaceState() {} },
+    getComputedStyle: () => ({ getPropertyValue: () => 'serif' }), scrollTo() {}, confirm: () => true,
+    addEventListener() {}, devicePixelRatio: 1
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  let bootErr = null;
+  try { vm.runInContext(script('subject-hanja'), ctx); vm.runInContext(script('hw-core'), ctx); vm.runInContext(script('hw-ui'), ctx); } catch (e) { bootErr = e; }
+  ok(!bootErr, 'PIN 전용 UI 부팅 ' + (bootErr && bootErr.message));
+  const app = () => els.app.innerHTML, prefsNow = () => JSON.parse(store['hanjaWorld.prefs'] || '{}');
+  function click(act, arg) { const el = { dataset: { act, arg }, disabled: false }; (listeners.click || []).forEach(fn => fn({ target: { closest: () => el } })); }
+  const tick = (intervals.find(t => t.ms === 1000) || {}).fn;
+  const OPEN = '읽기 전용';
+  const noMath = () => !/\d+ × \d+[^<]*= \?/.test(app()) && !app().includes('계산') && !app().includes('확인 문제') && !app().includes('다른 문제');
+  if (!bootErr && tick) {
+    ok(app().includes('부모 보기 잠금') && app().includes('id="gateAns"') && !app().includes('id="setupPin"') && !app().includes(OPEN) && noMath(), '기존 PIN 기기: PIN 입력 화면 (정하기·계산 문제 아님)');
+    const gate = () => document.querySelector('#gateAns');
+    gate().value = '1234'; click('parent-unlock');
+    ok(!app().includes(OPEN) && prefsNow().parentPin === legacyPin, '틀린 PIN → 잠김 유지 · 기존 PIN 그대로');
+    gate().value = '4321'; click('parent-unlock');
+    ok(app().includes(OPEN), '기존 PIN 그대로 해제');
+    ok(app().includes('복구 코드: 없음') && app().includes('data-act="recovery-new"') && !app().includes('data-act="pin-clear"'), '기존 PIN 기기: 복구 코드 없음 안내 + 새로 만들기 · PIN 끄기 없음');
+    eq(prefsNow().parentPin, legacyPin, '열어도 기존 PIN 해시 보존');
+    /* 복구 코드가 없을 때 PIN 잊음 → 사이트 데이터 안내만 (PIN 지우는 길 없음) */
+    click('parent-lock'); click('parent-forgot');
+    ok(app().includes('이 기기에는 복구 코드가 없어요') && app().includes('사이트의 데이터를 지우면 PIN이 초기화') && app().includes('동기화를 다시 설정해 기록을 복원할 수 있어요'), '복구 코드 없음: 사이트 데이터 지우기 안내');
+    ok(!app().includes('id="gateAns"') && !app().includes('data-act="parent-unlock"') && noMath(), '복구 코드 없음: 입력칸·확인·계산 문제 없음');
+    click('parent-unlock');
+    ok(prefsNow().parentPin === legacyPin && !app().includes(OPEN), '복구 코드 없음: 확인 동작을 보내도 PIN 유지 · 잠김');
+    click('parent-gate-back');
+    ok(app().includes('id="gateAns"') && app().includes('PIN (숫자 4~6자리)'), 'PIN 넣기로 돌아가기');
+    /* 틀린 PIN 3번 → 1분 쉬기 (맞는 PIN 도 막힘) → 1분 뒤 다시 */
+    for (let i = 0; i < 3; i++) { gate().value = '0000'; click('parent-unlock'); }
+    ok(app().includes('잠깐 쉬어요') && /data-act="parent-unlock" disabled/.test(app()) && !app().includes('id="gateAns"'), '틀린 PIN 3번 → 1분 쉬기');
+    gate().value = '4321'; click('parent-unlock');
+    ok(!app().includes(OPEN), '쉬는 동안에는 맞는 PIN도 안 열림');
+    T += 30000; tick(); ok(app().includes('잠깐 쉬어요'), '30초 뒤에도 아직 쉬는 중');
+    T += 31000; tick();
+    ok(!app().includes('잠깐 쉬어요') && app().includes('id="gateAns"'), '1분 뒤 저절로 PIN 입력칸 다시 표시');
+    gate().value = '4321'; click('parent-unlock'); ok(app().includes(OPEN), '1분 뒤 맞는 PIN → 열림');
+    /* 기존 PIN 기기에서 복구 코드 새로 만들기 → 그 코드로 PIN 초기화 가능 */
+    click('recovery-new');
+    const m = app().match(/PIN 복구 코드: <span[^>]*>(\d{4})-(\d{4})<\/span>/), code = m ? m[1] + m[2] : '';
+    ok(/^\d{8}$/.test(code) && prefsNow().parentPinRecovery === HW.recoveryHash(code) && prefsNow().parentPin === legacyPin, '기존 PIN 기기: 복구 코드 새로 만들기 (PIN 유지)');
+    click('parent-lock'); click('parent-forgot');
+    for (let i = 0; i < 3; i++) { gate().value = '00000000'; click('parent-unlock'); }
+    ok(app().includes('잠깐 쉬어요') && prefsNow().parentPin === legacyPin, '틀린 복구 코드 3번 → 1분 쉬기 · PIN 유지');
+    T += 61000; tick();
+    gate().value = code; click('parent-unlock');
+    ok(!prefsNow().parentPin && app().includes('부모 PIN 정하기') && !app().includes(OPEN), '1분 뒤 맞는 복구 코드 → PIN 지우고 새 PIN 정하기 화면');
+    const rec = els.recovery && els.recovery.hidden === false ? els.recoveryMsg.textContent : null;
+    ok(!rec, '복구 화면이 뜨지 않음 (PIN 전용 흐름) ' + (rec || ''));
   }
 }
 
@@ -2300,17 +2396,28 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
 
     /* ---- 부모 보기 ---- */
     click('profile', 'parent');
-    /* 부모 잠금: 계산 문제 → 틀리면 잠긴 채, 맞히면 열림 */
-    const gateAns = () => { const m = app().match(/<b>(\d+) × (\d+)(?: \+ (\d+))? = \?<\/b>/); return m ? Number(m[1]) * Number(m[2]) + Number(m[3] || 0) : null; };
-    ok(app().includes('부모 보기 잠금') && !app().includes('자주 틀린 한자') && gateAns() > 0, '부모 보기 잠금: 계산 문제부터');
-    ok(!app().includes('data-act="cheer-send"'), '잠금 중에는 응원 보내기 버튼 없음');
-    els.gateAns = mkEl('gateAns'); els.gateAns.value = String(gateAns() + 1); click('parent-unlock');
-    ok(app().includes('부모 보기 잠금') && !app().includes('자주 틀린 한자'), '틀린 답 → 계속 잠김');
+    /* 부모 잠금: PIN 이 없는 기기 → 'PIN 정하기' 화면 (계산 문제 없음) → 정하면 바로 열림 */
+    const noMath = () => !/\d+ × \d+[^<]*= \?/.test(app()) && !app().includes('확인 문제') && !app().includes('다른 문제') && !app().includes('parent-gate-new');
+    const prefsNow = () => JSON.parse(store['hanjaWorld.prefs'] || '{}');
+    const shownCode = () => { const m = app().match(/PIN 복구 코드: <span[^>]*>(\d{4})-(\d{4})<\/span>/); return m ? m[1] + m[2] : null; };
+    ok(app().includes('부모 PIN 정하기') && app().includes('id="setupPin"') && !app().includes('자주 틀린 한자') && noMath(), 'PIN 없음 → 부모 PIN 정하기 화면 (계산 문제 없음)');
+    ok(!app().includes('data-act="cheer-send"') && !app().includes('PIN을 잊었어요'), '정하기 화면: 응원 버튼·PIN 잊음 없음');
+    els.setupPin = mkEl('setupPin'); els.setupPin2 = mkEl('setupPin2');
+    els.setupPin.value = '12'; els.setupPin2.value = '12'; click('parent-pin-setup');
+    ok(!prefsNow().parentPin && !app().includes('자주 틀린 한자'), 'PIN 정하기: 4자리 미만 거부 · 계속 잠김');
+    els.setupPin.value = '2468'; els.setupPin2.value = '1357'; click('parent-pin-setup');
+    ok(!prefsNow().parentPin && !app().includes('자주 틀린 한자'), 'PIN 정하기: 두 번이 다르면 거부 · 계속 잠김');
+    click('parent-unlock'); ok(!app().includes('자주 틀린 한자'), 'PIN 없음: 확인 버튼 동작으로는 열리지 않음');
     const c0 = saved().profiles.hajun.coins; click('cheer-coins', '10'); click('cheer-send');
     eq(saved().profiles.hajun.coins, c0, '잠금 중 응원 보내기 동작 무시');
-    els.gateAns.value = String(gateAns()); click('parent-unlock');
-    ok(app().includes('부모 보기') && app().includes('하준') && app().includes('하건') && app().includes('읽기 전용'), '부모 보기: 두 아이 한 화면');
-    ok(app().includes('부모 PIN 정하기 <span class="sub">계산 문제 사용 중'), '부모 보기 안에 PIN 정하기 패널');
+    els.setupPin2.value = '2468'; click('parent-pin-setup');
+    ok(app().includes('부모 보기') && app().includes('하준') && app().includes('하건') && app().includes('읽기 전용'), 'PIN 정하면 바로 부모 보기 열림: 두 아이 한 화면');
+    eq(prefsNow().parentPin, HW.pinHash('2468'), 'PIN 정하기: 해시로 저장');
+    const code1 = shownCode();
+    ok(!!code1 && /^r[0-9a-z]{1,10}$/.test(prefsNow().parentPinRecovery || '') && prefsNow().parentPinRecovery === HW.recoveryHash(code1), 'PIN 정할 때 8자리 복구 코드 표시 + 해시만 저장');
+    ok(!String(store['hanjaWorld.prefs']).includes(code1) && app().includes('다시 볼 수 없어요'), '복구 코드 원문은 저장 안 함 + 다시 볼 수 없음 안내');
+    ok(app().includes('부모 PIN <span class="sub">PIN 사용 중'), '부모 보기 안에 PIN 패널 (PIN 사용 중)');
+    ok(!app().includes('data-act="pin-clear"') && !app().includes('PIN 끄기') && !app().includes('계산 문제'), 'PIN 끄기 버튼·계산 문제 문구 없음');
     {
       /* PIN 패널은 부모 보기 맨 위 (제목 패널 바로 다음 패널) — 아이 기록·응원보다 먼저 */
       const h = app(), iPin = h.indexOf('id="parentLockPanel"');
@@ -2318,14 +2425,16 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
       ok(iPin > 0 && h.indexOf('👪 부모 보기') < iPin, 'PIN 패널: 부모 보기 제목 아래');
       ok(panels.length > 2 && panels[1].includes('id="parentLockPanel"'), 'PIN 패널: 두 번째 패널(제목 바로 아래) ' + (panels[1] || ''));
       ok(iPin < h.indexOf('class="parent-grid"') && iPin < h.indexOf('💌 응원 보내기'), 'PIN 패널: 아이 기록·응원보다 위');
-      ok(h.includes('아직 PIN이 없어요 — 숫자 4~6자리를 두 번 넣고 PIN 저장을 누르세요. 시간 연장도 이 PIN으로만 됩니다') && !h.includes('바꾸려면 새 PIN을 넣으세요'), 'PIN 미설정 안내 문구');
-      ok(h.includes('id="pinNew"') && h.includes('id="pinNew2"') && h.includes('data-act="pin-set"'), 'PIN 패널: 입력 두 칸 + 저장 버튼');
+      ok(h.includes('PIN 사용 중 — 바꾸려면 새 PIN을 넣으세요') && h.includes('복구 코드: 있음'), 'PIN 사용 중 안내 + 복구 코드 있음');
+      ok(h.includes('id="pinNew"') && h.includes('id="pinNew2"') && h.includes('data-act="pin-set"') && h.includes('data-act="recovery-new"'), 'PIN 패널: 입력 두 칸 + 저장 + 복구 코드 새로 만들기');
     }
+    click('recovery-dismiss');
+    ok(shownCode() === null && !app().includes(code1.slice(0, 4) + '-' + code1.slice(4)), '적어 두었어요 → 복구 코드 다시 안 보임');
     ok(app().includes('자주 틀린 한자') && /틀림 \d/.test(app()), '부모 보기에서만 약한 한자');
     ok(app().includes('설정·동기화 (GitHub 토큰)'), '부모 보기: 설정·동기화 버튼');
     click('nav', 'settings');
     ok(app().includes('id="ghToken"') && app().includes('GitHub 토큰 · 동기화 설정') && app().includes('부모 보기로 돌아가기') && !app().includes('캐릭터 의상'), '부모 보기에서도 동기화 설정 열림');
-    ok(app().includes('id="parentLockPanel"') && app().includes('부모 PIN 정하기') && app().indexOf('id="parentLockPanel"') < app().indexOf('id="ghToken"'), '부모 설정에도 PIN 정하기 패널 (동기화 위)');
+    ok(app().includes('id="parentLockPanel"') && app().includes('부모 PIN') && app().indexOf('id="parentLockPanel"') < app().indexOf('id="ghToken"'), '부모 설정에도 PIN 패널 (동기화 위)');
     click('nav', 'home');
     ok(app().includes('자주 틀린 한자'), '부모 설정 → 부모 보기로 돌아가기');
     const coins0 = saved().profiles.hajun.coins;
@@ -2338,18 +2447,35 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     click('cheer-coins', '10'); els.cheerMsg.value = '또 응원!'; click('cheer-send');
     const hjb = saved().profiles.hajun;
     ok(hjb.coins === coins0 + 10 && hjb.inbox.length === 2 && hjb.inbox[1].coins === 0, '응원 코인은 하루 1번 (메시지는 전송, 코인은 0)');
-    /* PIN 설정 → 다시 들어오면 PIN 으로 확인 */
-    els.pinNew = mkEl('pinNew'); els.pinNew2 = mkEl('pinNew2'); els.pinNew.value = '2468'; els.pinNew2.value = '1357'; click('pin-set');
-    ok(!JSON.parse(store['hanjaWorld.prefs'] || '{}').parentPin, 'PIN 두 번이 다르면 저장 안 함');
-    els.pinNew2.value = '2468'; click('pin-set');
-    const savedPin = JSON.parse(store['hanjaWorld.prefs']).parentPin;
-    ok(savedPin && savedPin !== '2468' && savedPin === HW.pinHash('2468'), 'PIN 저장 (원문이 아닌 해시)');
+    /* PIN 바꾸기 (새 복구 코드) → 다시 들어오면 PIN 으로 확인 */
+    els.pinNew = mkEl('pinNew'); els.pinNew2 = mkEl('pinNew2'); els.pinNew.value = '1357'; els.pinNew2.value = '9999'; click('pin-set');
+    eq(prefsNow().parentPin, HW.pinHash('2468'), 'PIN 바꾸기: 두 번이 다르면 그대로');
+    els.pinNew2.value = '1357'; click('pin-set');
+    const savedPin = prefsNow().parentPin, code2 = shownCode();
+    ok(savedPin && savedPin !== '1357' && savedPin === HW.pinHash('1357'), 'PIN 바꾸기 저장 (원문이 아닌 해시)');
+    ok(!!code2 && prefsNow().parentPinRecovery === HW.recoveryHash(code2) && HW.recoveryHash(code1) !== prefsNow().parentPinRecovery, 'PIN 바꾸면 새 복구 코드 (예전 코드 무효)');
     ok(app().includes('PIN 사용 중 — 바꾸려면 새 PIN을 넣으세요') && !app().includes('아직 PIN이 없어요') && app().indexOf('id="parentLockPanel"') < app().indexOf('class="parent-grid"'), 'PIN 설정 후 안내 문구 · 여전히 맨 위');
     click('nav', 'settings'); ok(app().includes('PIN 사용 중 — 바꾸려면 새 PIN을 넣으세요'), '부모 설정에서도 PIN 사용 중 안내'); click('nav', 'home');
-    click('parent-lock'); ok(app().includes('PIN (숫자 4~6자리)') && !app().includes('자주 틀린 한자'), '지금 잠그기 → PIN 물음');
-    els.gateAns.value = '0000'; click('parent-unlock'); ok(!app().includes('자주 틀린 한자'), '틀린 PIN → 잠김');
-    els.gateAns.value = '2468'; click('parent-unlock'); ok(app().includes('자주 틀린 한자'), '맞는 PIN → 열림');
-    click('pin-clear'); ok(!JSON.parse(store['hanjaWorld.prefs']).parentPin, 'PIN 끄기');
+    click('parent-lock'); ok(app().includes('PIN (숫자 4~6자리)') && !app().includes('자주 틀린 한자') && app().includes('data-act="parent-forgot"') && noMath(), '지금 잠그기 → PIN 물음 (계산 문제 없음)');
+    els.gateAns = mkEl('gateAns');
+    els.gateAns.value = '2468'; click('parent-unlock'); ok(!app().includes('자주 틀린 한자'), '예전 PIN → 잠김 유지');
+    els.gateAns.value = '1357'; click('parent-unlock'); ok(app().includes('자주 틀린 한자'), '맞는 PIN → 열림');
+    click('pin-clear'); eq(prefsNow().parentPin, HW.pinHash('1357'), 'PIN 끄기 동작 없음 (PIN 유지)');
+    /* PIN 잊음: 복구 코드로만 초기화 */
+    click('parent-lock'); click('parent-forgot');
+    ok(app().includes('복구 코드') && app().includes('id="gateAns"') && noMath() && !app().includes('자주 틀린 한자'), 'PIN 잊음 → 복구 코드 입력 (계산 문제 없음)');
+    els.gateAns.value = code1; click('parent-unlock');
+    ok(prefsNow().parentPin === HW.pinHash('1357') && !app().includes('자주 틀린 한자') && app().includes('id="gateAns"'), '틀린(예전) 복구 코드 → PIN 유지 · 잠김');
+    els.gateAns.value = code2.slice(0, 4) + '-' + code2.slice(4); click('parent-unlock');
+    ok(!prefsNow().parentPin && !prefsNow().parentPinRecovery, '맞는 복구 코드 → PIN·복구 코드 지워짐');
+    ok(app().includes('부모 PIN 정하기') && app().includes('id="setupPin"') && !app().includes('자주 틀린 한자'), '복구 후 새 PIN 정하기 화면 (바로 열리지 않음)');
+    els.setupPin.value = '2468'; els.setupPin2.value = '2468'; click('parent-pin-setup');
+    ok(app().includes('자주 틀린 한자') && prefsNow().parentPin === HW.pinHash('2468') && !!shownCode(), '새 PIN 정하기 → 열림 + 새 복구 코드');
+    /* 복구 코드 새로 만들기 */
+    click('recovery-dismiss'); const rOld = prefsNow().parentPinRecovery; click('recovery-new');
+    const code3 = shownCode();
+    ok(!!code3 && prefsNow().parentPinRecovery === HW.recoveryHash(code3) && prefsNow().parentPinRecovery !== rOld && prefsNow().parentPin === HW.pinHash('2468'), '복구 코드 새로 만들기 (PIN 유지 · 새 코드 한 번 표시)');
+    click('recovery-dismiss');
     ok(/^[a-z0-9]{1,16}$/.test(store['hanjaWorld.device'] || '') && hjb.coinLog[store['hanjaWorld.device']] && hjb.coinLog[store['hanjaWorld.device']].e >= 10, '코인 장부: 이 기기 ID 칸에 응원 코인 기록');
     click('profile', 'hajun'); click('nav', 'home');
     ok(app().includes('응원 메시지가 왔어요') && app().includes('멋지게'), '아이 홈에 응원 메시지');
@@ -2406,7 +2532,7 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
     click('nav', 'map');
     click('profile', 'parent');
     ok(app().includes('부모 보기 잠금') && !app().includes('진화 단계'), '아이 화면에서 다시 부모로 → 다시 잠김');
-    els.gateAns.value = String(gateAns()); click('parent-unlock');
+    els.gateAns.value = '2468'; click('parent-unlock');
     ok(app().includes('보호권') && app().includes('진화 단계') && app().includes('칭호'), '부모 보기: 보호권·칭호·진화');
     ok(app().includes(avImg('hajun')) && app().includes(avImg('hagun')), '부모 보기: 형제 얼굴 그림 아바타');
     click('profile', 'hajun');

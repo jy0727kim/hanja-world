@@ -30,6 +30,11 @@
   --hanja-font:"Noto Serif KR","Noto Serif CJK KR","Source Han Serif K","AppleMyungjo","Nanum Myeongjo","Batang",serif;
   --shadow:0 4px 14px rgba(60,40,10,.10);
   --safe-b:env(safe-area-inset-bottom,0px);
+  /* Daniel 플랫폼 공통 토큰: 값은 앱별, 이름은 공통. 새 화면은 --dp-* 사용 (기존 규칙은 그대로 둠) */
+  --dp-bg:var(--bg); --dp-surface:var(--paper); --dp-text:var(--ink); --dp-muted:var(--muted); --dp-line:var(--line);
+  --dp-accent:var(--accent); --dp-ok:var(--good); --dp-bad:var(--bad);
+  --dp-radius:14px; --dp-touch:40px;
+  --dp-font:var(--ui-font);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -4173,12 +4178,16 @@ function scheduleSync() {
   var wait = Math.max(SYNC_DEBOUNCE_MS, Math.min(gap + 100, SYNC_MIN_GAP_MS + 100));
   clearTimeout(syncTimer); syncTimer = setTimeout(function () { syncTimer = null; doSync(true); }, wait);
 }
-function gh(path, method, token, body) {
-  return fetch('https://api.github.com' + path, {
+/* keepalive 본문 한도(브라우저 64KB) 때문에 UTF-8 60KB 미만일 때만 켬 */
+function bodyBytes(s) { try { return new TextEncoder().encode(s).length; } catch (e) { return s.length * 3; } }
+function gh(path, method, token, body, keepalive) {
+  var opt = {
     method: method || 'GET', cache: 'no-store',
     headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined
-  }).then(function (r) {
+  };
+  if (keepalive && opt.method === 'PATCH' && opt.body && bodyBytes(opt.body) < 60000) opt.keepalive = true;   /* 화면을 떠날 때 PATCH만 끝까지 보내기 */
+  return fetch('https://api.github.com' + path, opt).then(function (r) {
     if (!r.ok) {
       var hd = function (k) { try { return r.headers && r.headers.get ? r.headers.get(k) : null; } catch (e) { return null; } };
       var retryAfter = hd('retry-after'), remaining = hd('x-ratelimit-remaining'), reset = hd('x-ratelimit-reset');
@@ -4210,11 +4219,12 @@ function syncFailure(c, err) {
   }
   c.failCount = n; c.backoffUntil = t + wait; c.lastError = msg;
 }
-function doSync(silent) {
+/* flush: 화면을 떠날 때 남은 변경 보내기 (조용히 · 백오프는 지킴 · 60초 제한은 건너뜀 · PATCH keepalive) */
+function doSync(silent, flush) {
   var c = syncCfg();
   if (!c.token) { if (!silent) toast('먼저 GitHub 토큰을 입력해 주세요'); return Promise.resolve(); }
   if (syncBusy) return Promise.resolve();
-  if (silent && !autoSyncAllowed(c)) return Promise.resolve();   /* 자동 동기화만 백오프·60초 제한 적용 (수동은 제한 없음) */
+  if (flush ? syncBackoffLeft(c) : silent && !autoSyncAllowed(c)) return Promise.resolve();   /* 자동 동기화만 백오프·60초 제한 적용 (수동은 제한 없음) */
   if (!takeSyncLock()) { if (!silent) toast('다른 탭에서 동기화 중이에요. 잠시 뒤 다시 눌러 주세요'); return Promise.resolve(); }
   c.lastAttempt = Date.now(); setSyncCfg(c);
   syncBusy = true; renderHeader();
@@ -4234,7 +4244,7 @@ function doSync(silent) {
       }
       lsSet(KEY, JSON.stringify(data));
       if (remote && JSON.stringify(data) === remoteStr) return null;   /* 병합 결과가 원격과 같으면 PATCH 생략 (요청 수 절약) */
-      return gh('/gists/' + encodeURIComponent(c.gistId), 'PATCH', c.token, { files: (function () { var o = {}; o[GIST_FILE] = { content: JSON.stringify(data) }; return o; })() });
+      return gh('/gists/' + encodeURIComponent(c.gistId), 'PATCH', c.token, { files: (function () { var o = {}; o[GIST_FILE] = { content: JSON.stringify(data) }; return o; })() }, !!flush);
     });
   } else {
     chain = gh('/gists', 'POST', c.token, { description: '한자 월드 형제 학습 데이터 (자동 생성)', 'public': false, files: (function () { var o = {}; o[GIST_FILE] = { content: JSON.stringify(data) }; return o; })() })
@@ -4249,6 +4259,16 @@ function doSync(silent) {
     releaseSyncLock(); syncBusy = false; if (!silent) toast('동기화 실패: ' + cc.lastError);
     afterSync(false);
   });
+}
+/* 화면 숨김·닫힘(pagehide) 때 15초 대기 중인 업로드를 바로 보냄.
+   대기 타이머가 있을 때만 · 토큰+Gist 있을 때만 · 백오프 중이면 하지 않음(한도 악화 방지, 타이머는 남겨 둠) ·
+   동기화 중이거나 다른 탭이 락을 쥐고 있으면 타이머를 남겨 두고 건너뜀 (중복 PATCH 방지) */
+function flushSync() {
+  if (!syncTimer) return;
+  var c = syncCfg(); if (!c.token || !c.gistId) return;
+  if (syncBackoffLeft(c) || syncBusy || syncLockOther()) return;
+  clearTimeout(syncTimer); syncTimer = null;
+  doSync(true, true);
 }
 /* 자동 동기화가 쓰기 판·퀴즈 진행을 지우지 않도록, 학습 화면에서는 헤더만 갱신 */
 function afterSync(changed) {
@@ -4685,9 +4705,10 @@ window.addEventListener('unhandledrejection', function (e) { try { console.error
 window.addEventListener('hashchange', function () { var r = location.hash.slice(1); if (r && r !== route) go(r); });
 window.addEventListener('storage', function (e) { if (e.key === KEY) { data = HW.normalizeData(e.newValue); render(); } });
 document.addEventListener('visibilitychange', function () {
-  if (document.hidden) { scr.last = 0; scr.carry = 0; flushScreen(true); if (isParent() && parentUnlocked) { lockParent(); render(); } return; }   /* 숨겨진 동안은 사용시간 멈춤 */
+  if (document.hidden) { scr.last = 0; scr.carry = 0; flushScreen(true); flushSync(); if (isParent() && parentUnlocked) { lockParent(); render(); } return; }   /* 숨겨진 동안은 사용시간 멈춤 · 사용시간 저장 뒤 남은 동기화 flush */
   scr.last = Date.now(); scr.carry = 0;
   autoSync(); });
+window.addEventListener('pagehide', flushSync);   /* 탭 닫힘·페이지 이동 (hidden에서 이미 보냈으면 타이머가 비어 있어 중복 없음) */
 window.addEventListener('focus', autoSync);
 setInterval(autoSync, AUTO_SYNC_MS);
 setInterval(function () { try { screenTick(); } catch (err) { try { console.error(err); } catch (e) {} } }, SCREEN_TICK_MS);

@@ -1927,6 +1927,115 @@ const autoSyncTest = (function () {
   }).catch(e => ok(false, '자동 동기화 흐름 오류: ' + e.message));
 })();
 
+section('39. 공통 기반 — --dp-* 토큰 · 화면 숨김/pagehide 동기화 flush · keepalive(60KB 미만 PATCH만) · 백오프 중 flush 안 함');
+const commonBaseTest = (function () {
+  const root = (HTML.match(/:root\{([^}]*)\}/) || [])[1] || '';
+  ['bg', 'surface', 'text', 'muted', 'line', 'accent', 'ok', 'bad'].forEach(k => ok(new RegExp('--dp-' + k + ':var\\(--[a-z-]+\\)').test(root), ':root --dp-' + k + ' = 기존 변수 참조'));
+  ok(/--dp-radius:14px/.test(root) && /--dp-touch:40px/.test(root), ':root --dp-radius:14px · --dp-touch:40px');
+  ok(/--dp-font:var\(--ui-font\)/.test(root) && /body\{font-family:var\(--ui-font\)/.test(HTML), '--dp-font = --ui-font (현재 기본 글꼴)');
+  ok(/Daniel 플랫폼 공통 토큰: 값은 앱별, 이름은 공통\. 새 화면은 --dp-\* 사용/.test(root), '공통 토큰 주석');
+  ok(/--bg:#fff6e5; --paper:#fffdf8; --ink:#2b2d42; --muted:#6b7280; --line:#eadfcb;/.test(root), '기존 변수 값 그대로');
+  ok(/AUTO_SYNC_MS = 120000;/.test(HTML) && /SYNC_DEBOUNCE_MS = 15000;/.test(HTML) && /SYNC_LOCK_MS = 30000/.test(HTML), '2분 주기·15초 debounce·탭 락 규칙 그대로');
+
+  const els = {}, listeners = {}, winL = {}, intervals = [], timers = new Map();
+  let seq = 0;
+  const mkEl = (id) => ({ id, innerHTML: '', textContent: '', hidden: id === 'recovery', className: '', value: '', dataset: {}, style: {}, disabled: false,
+    classList: { toggle() {}, add() {}, remove() {} }, appendChild() {}, remove() {}, addEventListener() {},
+    querySelector() { return null; }, querySelectorAll() { return []; }, getContext() { return null; }, clientWidth: 320 });
+  const GID = 'abcdef0123456789fedcba', KEY = 'hanjaWorld.v1', SYNCK = 'hanjaWorld.sync';
+  const base = HW.createDefaultData(); base.profiles.hajun.xp = 5000;   /* 탐험가 모자(Lv.3)를 입을 수 있게 */
+  const store = { 'hanjaWorld.current': 'hajun', [SYNCK]: J({ token: 'tok', gistId: GID }), [KEY]: J(base) };
+  let remote = J(base), rateNext = null;
+  const log = [];
+  const resp = (obj) => Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, json: () => Promise.resolve(obj) });
+  function fetch(url, opt) {
+    const m = (opt && opt.method) || 'GET';
+    log.push({ m, keepalive: !!(opt && opt.keepalive), body: (opt && opt.body) || '' });
+    if (m === 'GET' && rateNext) { const f = rateNext; rateNext = null; return Promise.resolve({ ok: false, status: f.status, headers: { get: k => (f.headers || {})[k.toLowerCase()] ?? null }, json: () => Promise.resolve({}) }); }
+    if (m === 'GET') return resp({ id: GID, files: { 'hanja-world.json': { content: remote } } });
+    if (m === 'PATCH') { remote = JSON.parse(opt.body).files['hanja-world.json'].content; return resp({ id: GID }); }
+    return Promise.reject(new Error('unexpected ' + m));
+  }
+  const document = {
+    querySelector(sel) { if (sel[0] === '#') { const id = sel.slice(1); return els[id] || (els[id] = mkEl(id)); } return null; },
+    querySelectorAll() { return []; },
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    createElement() { return mkEl('tmp'); },
+    documentElement: {}, hidden: false, body: { appendChild() {} }
+  };
+  const ctx = {
+    document, console: { log() {}, error() {} }, Date, Math, JSON, Promise, fetch, TextEncoder,
+    setTimeout: (fn, ms) => { const id = ++seq; timers.set(id, { fn, ms }); return id; }, clearTimeout: (id) => { timers.delete(id); },
+    setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval() {},
+    localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
+    location: { hash: '', reload() {} }, history: { replaceState() {} },
+    getComputedStyle: () => ({ getPropertyValue: () => 'serif' }), scrollTo() {}, confirm: () => true,
+    addEventListener(type, fn) { (winL[type] = winL[type] || []).push(fn); }, devicePixelRatio: 1
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  let bootErr = null;
+  try { vm.runInContext(script('subject-hanja'), ctx); vm.runInContext(script('hw-core'), ctx); vm.runInContext(script('hw-ui'), ctx); } catch (e) { bootErr = e; }
+  ok(!bootErr, '공통 기반 UI 부팅 ' + (bootErr && bootErr.message));
+  if (bootErr) return Promise.resolve();
+  const flush = () => await_(20);
+  const sync = () => JSON.parse(store[SYNCK]);
+  const pending = () => [...timers.values()].filter(t => t.ms >= 15000 && t.ms <= 61000);
+  const hide = () => { document.hidden = true; (listeners.visibilitychange || []).forEach(f => f()); };
+  const show = () => { document.hidden = false; };
+  const pagehide = () => (winL.pagehide || []).forEach(f => f());
+  let costume = 'explorer';
+  function change() { const el = { dataset: { act: 'costume', arg: costume }, disabled: false }; costume = costume === 'explorer' ? 'basic' : 'explorer'; (listeners.click || []).forEach(fn => fn({ target: { closest: () => el } })); }
+  const patches = () => log.filter(x => x.m === 'PATCH');
+  ok((winL.pagehide || []).length === 1, 'pagehide 리스너 등록');
+  ok(/if \(keepalive && opt\.method === 'PATCH' && opt\.body && bodyBytes\(opt\.body\) < 60000\) opt\.keepalive = true;/.test(HTML), 'keepalive: PATCH + 본문 UTF-8 60KB 미만일 때만');
+  return flush().then(() => {
+    ok(log.length >= 1 && log.every(x => !x.keepalive), '시작 동기화는 keepalive 없음');
+    let n0 = log.length;
+    pagehide(); hide(); show();
+    return flush().then(() => {
+      ok(log.length === n0, '대기 중인 업로드가 없으면 hidden/pagehide flush 요청 안 함');
+      change();
+      const pd = pending();
+      ok(pd.length === 1 && pd[0].ms >= 15000, '변경 → 15초 이상 debounce 타이머 (' + (pd[0] && pd[0].ms) + 'ms, 규칙 그대로)');
+      n0 = log.length;
+      hide(); pagehide();   /* 숨김 뒤 바로 닫힘: 중복 PATCH 없어야 함 */
+      return flush();
+    }).then(() => {
+      show();
+      const ph = log.slice(n0).filter(x => x.m === 'PATCH'), gs = log.slice(n0).filter(x => x.m === 'GET');
+      ok(gs.length === 1 && ph.length === 1, 'hidden → 사용시간 저장 뒤 남은 동기화 flush (GET 1 + PATCH 1, pagehide 겹쳐도 중복 없음)');
+      ok(ph[0] && ph[0].keepalive === (Buffer.byteLength(ph[0].body) < 60000) && gs.every(x => !x.keepalive), 'keepalive는 PATCH에만, 본문 60KB 미만일 때만 (' + (ph[0] && Buffer.byteLength(ph[0].body)) + 'B)');
+      ok(pending().length === 0, 'flush 뒤 대기 타이머 비움');
+      ok(JSON.parse(remote).profiles.hajun.costume === 'explorer', 'flush로 변경 내용이 Gist에 올라감');
+      ok(!store['hanjaWorld.syncLock'] || JSON.parse(store['hanjaWorld.syncLock']).until === 0, 'flush 뒤 탭 락 해제');
+      /* pagehide 단독 (60초 제한 안이어도 flush는 보냄) */
+      change(); n0 = log.length;
+      pagehide();
+      return flush();
+    }).then(() => {
+      ok(log.slice(n0).filter(x => x.m === 'PATCH').length === 1, 'pagehide 단독 flush → PATCH 1번 (마지막 시도 60초 안이어도)');
+      /* 다른 탭이 락을 쥐고 있으면 건너뛰고 타이머 유지 */
+      change(); n0 = log.length;
+      store['hanjaWorld.syncLock'] = J({ id: 'other-tab', until: Date.now() + 30000 });
+      pagehide();
+      return flush();
+    }).then(() => {
+      ok(log.length === n0 && pending().length === 1, '다른 탭이 락을 쥐면 flush 건너뜀 · 대기 타이머 유지');
+      store['hanjaWorld.syncLock'] = J({ id: 'other-tab', until: 0 });
+      /* 백오프 중이면 flush 안 함 */
+      const s = sync(); s.backoffUntil = Date.now() + 600000; s.failCount = 1; store[SYNCK] = J(s);
+      hide(); pagehide(); show();
+      return flush();
+    }).then(() => {
+      ok(log.length === n0, '백오프 중이면 hidden/pagehide flush 안 함 (한도 악화 방지)');
+      ok(pending().length === 1, '백오프 중 flush를 건너뛰어도 대기 타이머는 남김');
+      const s = sync(); delete s.backoffUntil; delete s.failCount; store[SYNCK] = J(s);
+      timers.clear();
+    });
+  }).catch(e => ok(false, '공통 기반 흐름 오류: ' + e.message));
+})();
+
 section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
 {
   const els = {}, listeners = {};
@@ -2274,7 +2383,7 @@ section('21. 화면 스모크 (가짜 DOM에서 UI 스크립트 실행)');
   }).catch(e => { ok(false, 'UI 흐름 오류: ' + e.message); finish(); });
 }
 function await_(ms) { return new Promise(r => setTimeout(r, ms)); }
-function finish() { Promise.resolve(autoSyncTest).then(report); }
+function finish() { Promise.all([autoSyncTest, commonBaseTest]).then(report); }
 function report() {
   console.log('\n결과: ' + pass + '개 통과, ' + fail + '개 실패');
   if (fail) { console.log('실패 목록:\n - ' + fails.join('\n - ')); process.exitCode = 1; }
